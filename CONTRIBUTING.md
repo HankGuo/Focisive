@@ -15,7 +15,7 @@ bash tests/check.sh policy
 bash tests/check.sh session
 bash tests/check.sh security
 bash tests/check.sh lifecycle
-FOCISIVE_BRAND_ASSETS=neutral bash tests/check.sh build
+FOCISIVE_BRAND_ASSETS=tracked bash tests/check.sh build
 ```
 
 These reproduce the public CI sequence without provider authentication or inference. Security/lifecycle tests use real local macOS process controls and synthetic inputs. The build is ad-hoc signed, not notarized. App launch, native UI and real subscription/model paths have separate local checks and are not implied by CI. See README for their precise scope.
@@ -24,12 +24,12 @@ These reproduce the public CI sequence without provider authentication or infere
 
 - Add a narrowly scoped regression test for behavioral changes; label synthetic fixtures separately from live integration evidence.
 - Document changed permissions, data sharing, provider/model limits, and new OS/CLI requirements.
-- Never commit local provider artwork, builds, `.work/`, real logs/evidence, account state, credentials or machine-specific paths. Use neutral artwork for distribution.
+- Never commit private artwork overrides, builds, `.work/`, real logs/evidence, account state, credentials or machine-specific paths. Provider marks are identifiers only; do not grant rights or imply endorsement.
 - Do not include changes that contact a live provider in default tests. Live acceptance is opt-in and may consume existing subscription allowance or incur charges; only run with explicit account-owner consent.
 
 - 每个行为修改应有对应回归测试，明确合成测试与真实验收的区别。
 - 如实描述权限、数据分享、模型限制及系统/CLI 版本变化。
-- 不得提交私有原厂图标、构建产物、`.work/`、实际日志证据、账号状态、凭证或本机专有路径。公开版固定使用中性图标。
+- 不得提交私有图标覆盖、构建产物、`.work/`、实际日志证据、账号状态、凭证或本机专有路径。第三方标识仅用于辨认客户端，不代表官方合作或授权。
 - 默认测试禁止真实模型调用。真实验证必须由账号所有者明确授权，不得静默消费额度或产生费用。
 
 By contributing changes you make them available under the repository's [MIT license](LICENSE). Include relevant upstream source and license notices for any newly copied code or assets; a code license does not automatically license a trademark.

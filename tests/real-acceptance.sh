@@ -52,7 +52,7 @@ cp candidate/src/Info.plist "$bundle/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.focisive.acceptance' "$bundle/Info.plist"
 cp candidate/src/*.js candidate/src/index.html candidate/src/*.css candidate/src/quota.py "$bundle/Resources/"
 cp candidate/src/marks/*.png "$bundle/Resources/marks/"
-if [[ "${FOCISIVE_BRAND_ASSETS:-auto}" != neutral && -d candidate/local-provider-marks ]]; then
+if [[ "${FOCISIVE_BRAND_ASSETS:-auto}" == local && -d candidate/local-provider-marks ]]; then
   for name in codex agy kimi mcode claude codebuddy; do cp "candidate/local-provider-marks/$name.png" "$bundle/Resources/marks/$name.png"; done
   cp candidate/local-provider-marks/provider-marks.css "$bundle/Resources/provider-marks.css"
 fi

@@ -1,2 +1,6 @@
-/* Source-safe neutral partner icons. The optional local build can replace this
-   file and the six matching PNGs with artwork supplied by the application owner. */
+/* Display provider marks in their intended proportions.
+   These rules do not alter the Focisive app mark or the broader UI. */
+.avatar.agy img,.avatar.kimi img,.avatar.mcode img,.avatar.codex img{width:121%;max-width:none;border-radius:23%}
+.avatar.claude{background:#faeee6;border-radius:23%}
+.avatar.claude img{width:75%;max-width:100%;border-radius:0}
+.avatar.codebuddy img{width:100%;max-width:100%;border-radius:24%}

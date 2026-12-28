@@ -3,7 +3,6 @@ import Foundation
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let destination = root.appendingPathComponent("assets/Focisive.iconset")
-let marks = root.appendingPathComponent("candidate/src/marks")
 func color(_ hex: UInt32) -> NSColor {
     .init(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
 }
@@ -40,23 +39,8 @@ func mark() {
     stroke([[pt(15,20),pt(18.7,23.8),pt(25.6,16)]], shade: color(0xFFD68A), width: 3)
 }
 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-try FileManager.default.createDirectory(at: marks, withIntermediateDirectories: true)
 for size in [16, 32, 128, 256, 512] {
     try writePNG(size, to: destination.appendingPathComponent("icon_\(size)x\(size).png"), draw: mark)
     try writePNG(size * 2, to: destination.appendingPathComponent("icon_\(size)x\(size)@2x.png"), draw: mark)
 }
 try writePNG(1024, to: root.appendingPathComponent("assets/Focisive.png"), draw: mark)
-let badges: [(String,String,UInt32)] = [
-    ("codex","CX",0x285263), ("agy","AG",0x57639B), ("kimi","KI",0x365C90),
-    ("mcode","MM",0xA36440), ("claude","CL",0x895D81), ("codebuddy","CB",0x37715C)
-]
-for (id, initials, shade) in badges {
-    try writePNG(128, to: marks.appendingPathComponent(id + ".png")) {
-        let tile = NSBezierPath(roundedRect: .init(x: 1, y: 1, width: 38, height: 38), xRadius: 10, yRadius: 10)
-        color(shade).setFill(); tile.fill()
-        let attrs: [NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize: 13.8, weight: .semibold), .foregroundColor:NSColor.white]
-        let string = NSAttributedString(string: initials, attributes: attrs)
-        let size = string.size()
-        string.draw(at: .init(x: 20-size.width/2, y: 20-size.height/2))
-    }
-}

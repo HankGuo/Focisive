@@ -7,11 +7,11 @@ test "$(uname -m)" == arm64 || { echo "Focisive currently targets Apple Silicon.
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' src/Info.plist)"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid bundle version" >&2; exit 2; }
 brand_mode="${FOCISIVE_BRAND_ASSETS:-auto}"
-case "$brand_mode" in auto|neutral|local) ;; *) echo "Invalid FOCISIVE_BRAND_ASSETS" >&2; exit 2;; esac
+case "$brand_mode" in auto|tracked|local) ;; *) echo "Invalid FOCISIVE_BRAND_ASSETS" >&2; exit 2;; esac
 local_marks=local-provider-marks
 partner_names=(codex agy kimi mcode claude codebuddy)
 if [[ "$brand_mode" = auto ]]; then
-  if [[ -d "$local_marks" ]]; then brand_mode=local; else brand_mode=neutral; fi
+  brand_mode=tracked
 fi
 if [[ "$brand_mode" = local ]]; then
   test -f "$local_marks/provider-marks.css" && test ! -L "$local_marks/provider-marks.css"

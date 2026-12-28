@@ -31,5 +31,5 @@ credentials.json
 secrets.json
 .envrc
 
-# User-supplied local provider artwork; public source uses original neutral fallback.
+# User-supplied local provider artwork; private overrides stay local.
 /candidate/local-provider-marks/

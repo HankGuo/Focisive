@@ -73,12 +73,12 @@ case "${1:-static}" in
     for f in candidate/src/*.css; do [[ "${f##*/}" == provider-marks.css ]] || cmp "$f" "$app/Contents/Resources/${f##*/}"; done
     cmp assets/Focisive.icns "$app/Contents/Resources/Focisive.icns"
     if cmp -s candidate/src/provider-marks.css "$app/Contents/Resources/provider-marks.css"; then
-      marks=candidate/src/marks; echo "Provider artwork: tracked neutral fallback"
+      marks=candidate/src/marks; echo "Provider artwork: tracked provider identifiers"
     elif cmp -s candidate/local-provider-marks/provider-marks.css "$app/Contents/Resources/provider-marks.css"; then
       marks=candidate/local-provider-marks; echo "Provider artwork: owner-local overlay"
     else echo "Provider artwork CSS mismatch or missing" >&2; exit 2; fi
     for name in codex agy kimi mcode claude codebuddy; do cmp "$marks/$name.png" "$app/Contents/Resources/marks/$name.png"; done
-    actual_brand=neutral; [[ "$marks" == candidate/src/marks ]] || actual_brand=local
+    actual_brand=tracked; [[ "$marks" == candidate/src/marks ]] || actual_brand=local
     build_info="build/Focisive-$version.build-info.txt"
     # Compare against the recorded versioned build only when present; a
     # signature/resource check is otherwise explicitly not a source-to-binary proof.

@@ -1,8 +1,8 @@
 # 定焦的设计与边界 / Focisive: Design and Boundaries
 
-这份文档写的是设计选择、现有实现与尚待验证的能力，不是竞品优劣排行。版本范围为 0.1.2 beta。
+这份文档写的是设计选择、现有实现与尚待验证的能力，不是竞品优劣排行。当前版本为 0.1.3 beta，真实模型验收记录来自 0.1.2。
 
-This is an explanation of design choices, implementation and verification limits, not a competitor ranking. The scope is the 0.1.2 beta.
+This is an explanation of design choices, implementation and verification limits, not a competitor ranking. The current version is 0.1.3 beta; live model acceptance records are from 0.1.2.
 
 ## 1. 设计原点 / Design origin
 
@@ -28,6 +28,10 @@ Agy 原生续接是明确 opt-in 的预览功能。它在同一任务、同一�
 Agy's native continuity is an explicit opt-in preview. For the same task, step, project, model/effort and authorization, it checks a UUID from a successful structured CLI response and passes it to the next request. A missing, expired or mismatched lease or response fails closed rather than silently creating a fresh request. Leases are short-lived and in memory, not shared across agents or restarts. Live provider-native continuation still needs verification in this version. Codex remains ephemeral. This is not an attestation of external account identity or billing.
 
 ## 3. 消息如何走 / Message flow
+
+![Architecture: local app → explicit permissions → independent CLI processes](images/architecture.png)
+
+![Workflow: separate task leads, optional collaboration, human decision](images/workflow.png)
 
     用户任务 + 本轮授权 / User task + explicit scope
                         │
@@ -144,15 +148,19 @@ Upstream MIT License as above. [Local.swift](../candidate/src/Local.swift) credi
 
 ## 6. 品牌与可复制发布 / Branding and repeatable release
 
-公开构建只用仓库中的定焦原创品牌与中立伙伴标识。第三方产品名称仅识别 CLI，不意味着任何官方合作或商标授权。
+定焦原创标识和第三方厂商图形相互独立。第三方产品名称与图形仅用于识别对应 CLI，不意味着官方合作、品牌授权，也不纳入定焦的 MIT 代码授权。
 
-Public builds use the original Focisive mark and neutral agent artwork kept in the repository. Third-party names identify CLIs, not affiliation or trademark permissions.
+Focisive's original mark is distinct from third-party provider marks. Product names and marks identify the corresponding CLIs only, not affiliation or brand permission. Those marks are excluded from the Focisive MIT code grant.
 
-本机拥有合法授权素材的用户可通过 <code>bash assets/import-provider-marks.sh /path/to/your/marks</code> 仅生成被 Git 忽略的本地覆盖目录；定焦的 MIT 代码许可不授予由用户带入的第三方图形权利。发布构建应使用 <code>FOCISIVE_BRAND_ASSETS=neutral</code>，不要提交本地覆盖、原始日志、运行记录、密钥或私人内容。
+公开发布不要提交原始日志、运行记录、密钥、账号或私人内容。
 
-A user with rights to local artwork may use the above command to create a Git-ignored local overlay. The MIT code license does not grant rights to user-supplied third-party artwork. Public builds should use the neutral artwork environment setting. Never commit local overlays, raw logs, runtime data, keys or private content.
+Never publish raw logs, runtime data, keys, account information or private content.
 
 ## 7. 下一步用真实任务验证 / Next steps: validate with real tasks
+
+下列验收针对 0.1.2 既有真实记录及后续版本，不因 0.1.3 清理补丁而自动升级结论。
+
+The checks below build on actual 0.1.2 evidence and future releases; the 0.1.3 cleanup patch does not automatically change those conclusions.
 
 优先用不同 CLI 真实账号验证：额度耗尽后的同原任务正余额恢复、一条真实跨厂商协作闭环、同任务真实原生续接、并发和取消、各客户端版本兼容及干净 Mac 的源码构建。不要拿编译成功、纯测试、模型界面选项或先前版本日志替代这些证据。
 

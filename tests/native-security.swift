@@ -68,10 +68,10 @@ check("common external file read permitted by design",readable(ro,external))
 let ownAuth=provider.appendingPathComponent(".gemini/auth.json")
 let siblingAuth=provider.appendingPathComponent(".claude/auth.json")
 let sshKey=provider.appendingPathComponent(".ssh/id_test")
-let oldChat=provider.appendingPathComponent("Library/Application Support/在场/聊天记录.json")
+let trashedChat=provider.appendingPathComponent(".Trash/ArchivedApp/聊天记录.json")
 let actualAppChat=provider.appendingPathComponent("Library/Application Support/Focisive/聊天记录.json")
 let aliasTarget=elsewhere.appendingPathComponent("alias-provider")
-for u in [sshKey,oldChat,actualAppChat,aliasTarget.appendingPathComponent("credential.txt")] {
+for u in [sshKey,trashedChat,actualAppChat,aliasTarget.appendingPathComponent("credential.txt")] {
     try directory(u.deletingLastPathComponent())
     try Data("credential marker, fixture only".utf8).write(to:u)
 }
@@ -89,7 +89,7 @@ check("foreign provider cache cannot be read",!readable(launch,other.appendingPa
 check("foreign provider credential symlink escape denied",!readable(launch,project.appendingPathComponent("external-auth-link")))
 check("known foreign provider symlink target canonical path denied",!readable(launch,aliasTarget.appendingPathComponent("credential.txt")))
 check("known common private key read denied",!readable(launch,sshKey))
-check("legacy app history read denied",!readable(launch,oldChat))
+check("Trash history read denied",!readable(launch,trashedChat))
 check("production app history read denied even from fixture's own privateRoot",!readable(launch,actualAppChat))
 check("foreign credential explicit image exception remains denied",!readable(overlap,siblingAuth))
 check("foreign provider directory overlap cannot grant write",!write(overlap,other.appendingPathComponent("unsafe")))
@@ -124,8 +124,8 @@ for id in agentIDs {
     }
     policy.cleanup()
 }
-let historyOverlap=try LaunchIsolation(agent:"agy",project:oldChat.deletingLastPathComponent(),readOnly:false,privateRoot:secret,providerHome:provider)
-check("explicit project overlap cannot grant old app history write",!write(historyOverlap,oldChat));historyOverlap.cleanup()
+let historyOverlap=try LaunchIsolation(agent:"agy",project:trashedChat.deletingLastPathComponent(),readOnly:false,privateRoot:secret,providerHome:provider)
+check("explicit project overlap cannot grant Trash history write",!write(historyOverlap,trashedChat));historyOverlap.cleanup()
 let writablePersonal=try LaunchIsolation(agent:"agy",project:inside,readOnly:false,privateRoot:secret,providerHome:provider)
 check("explicit own conversation workspace write still permitted",write(writablePersonal,inside.appendingPathComponent("own-write.txt")))
 check("own conversation write does not grant sibling history write",!write(writablePersonal,privateFile));writablePersonal.cleanup()

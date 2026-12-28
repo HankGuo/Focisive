@@ -1,18 +1,20 @@
 # 定焦 Focisive · 发布文案 / Launch copy
 
-> **使用说明（不随文发布）**：以下中英文是分别可复制的发布稿。GitHub 链接指向项目公开仓库。0.1.2 为个人早期 beta，不是全平台兼容承诺。配图 `docs/share-card.png` 仅使用项目自有标识；是协作概念图，不是产品截图。
+> **使用说明（不随文发布）**：以下中英文是分别可复制的发布稿。GitHub 链接指向项目公开仓库。0.1.3 为个人早期 beta，不是全平台兼容承诺。配图 `docs/share-card.png` 仅使用项目自有标识，是协作概念图，不是产品截图；另可搭配首页的架构图、协作图与实际演示视频。
 >
-> **Release note (not for posting):** Copy either language as appropriate. The link points to the public project repository. 0.1.2 is an early personal beta, not a compatibility guarantee. The accompanying share card uses our own mark and illustrates the concept; it is not a product screenshot.
+> **Release note (not for posting):** Copy either language as appropriate. The link points to the public project repository. 0.1.3 is an early personal beta, not a compatibility guarantee. The share card, architecture and workflow images can accompany the demo. The card uses our own mark and illustrates the concept; it is not a product screenshot.
 
 ## 1. X / Twitter
 
 ### 中文（单帖）
 
-我不想再在几个 AI 工具间来回切了，索性做了个自己的 Mac 小工具：定焦 Focisive。主控任你选，任务可并行，授权由你定，结果一处看。沿用已安装的 CLI，不卖新模型。Apple Silicon 个人 beta，欢迎开源实测和反馈。https://github.com/HankGuo/Focisive
+Mac 上装了六个 AI 工具，最后我想要的只是一个聊天窗口。于是我做了定焦 Focisive：任选主控、并行任务、授权协作，最后自己拍板。用已有 CLI 和订阅。Apple Silicon 开源 beta，欢迎实测。
+
+https://github.com/HankGuo/Focisive
 
 ### English (single post)
 
-I built Focisive for my own Mac: one chat-first workspace for installed AI CLIs. Choose the lead, delegate, run tasks in parallel, and keep decisions yours. Apple Silicon, early beta; open-source. Real-world feedback welcome.
+Six AI tools on my Mac. What I wanted was one chat window. So I built Focisive: choose the lead, assign independent tasks, authorize help and make the final call. Uses your installed CLIs. Open-source Apple Silicon beta.
 
 https://github.com/HankGuo/Focisive
 
@@ -45,7 +47,7 @@ https://github.com/HankGuo/Focisive
 
 这不是要取代各家的 IDE 或原生客户端，也不是做企业级工作流。现阶段只为 Apple Silicon Mac 和个人使用设计，先不做云端、Intel 和企业版本。
 
-0.1.2 还是早期 beta：我已在真实本机检查过 Codex 额度耗尽时，任务被保存、停在待处理状态，没有发出推理请求；也验证过一次 Antigravity 的实际文本回复。但这不代表每家 CLI 的所有模型、账号和订阅都能跑通；跨厂商协作、原生会话续接、额度恢复后的完整链路仍在逐项验证。计费跟随各厂商，未知额度或身份不能当免费使用。它也不是完全隔离的安全沙箱，不建议给敏感生产项目直接开放访问。
+当前 0.1.3 仍是早期 beta：此前 0.1.2 已在真实本机检查过 Codex 额度耗尽时，任务被保存、停在待处理状态，没有发出推理请求；也验证过一次 Antigravity 的实际文本回复。但这不代表每家 CLI 的所有模型、账号和订阅都能跑通；跨厂商协作、原生会话续接、额度恢复后的完整链路仍在逐项验证。计费跟随各厂商，未知额度或身份不能当免费使用。它也不是完全隔离的安全沙箱，不建议给敏感生产项目直接开放访问。
 
 为什么叫定焦？是因为我更希望 AI 把事情推着走，而不是逼我把注意力切成六份。
 
@@ -84,7 +86,7 @@ Focisive uses the local CLIs you install and sign in to yourself. Your subscript
 
 It isn't meant to replace anyone's IDE or native client, and it isn't an enterprise workflow platform. It's currently designed for personal use on Apple Silicon Macs. Cloud agents, Intel and enterprise deployment are deferred.
 
-0.1.2 is an early beta. I verified on my real machine that when Codex had exhausted its quota, a task was saved and paused without an inference request. I also verified one actual Antigravity text response. These checks do not establish compatibility with every CLI, model, account or subscription. Cross-provider coordination, provider-native session continuation and the complete path from quota restoration to a completed task are being verified separately. Billing is provider-dependent; unknown usage or account state does not mean free access. The app is not a fully isolated security sandbox. Use a non-sensitive test project.
+0.1.3 is an early beta. In 0.1.2 I verified on my real machine that when Codex had exhausted its quota, a task was saved and paused without an inference request. I also verified one actual Antigravity text response. These checks do not establish compatibility with every CLI, model, account or subscription. Cross-provider coordination, provider-native session continuation and the complete path from quota restoration to a completed task are being verified separately. Billing is provider-dependent; unknown usage or account state does not mean free access. The app is not a fully isolated security sandbox. Use a non-sensitive test project.
 
 I call it Focisive because I'd rather have my AI tools move the work forward than force me to split my attention six ways.
 
@@ -144,8 +146,10 @@ https://github.com/HankGuo/Focisive
 
 Suggested image: `docs/share-card.png` (1200 × 630, original project mark; concept illustration, not a product screenshot). Do not attach screenshots exposing actual accounts, usage, conversations, directories or third-party marks not cleared for public use.
 
-也可附实际界面图 `docs/images/focisive-overview.png`：公开中立图标、独立空白测试档案、示例草稿未发送。展示实际本机 CLI 发现，不代表六家模型或账号已验收；无模型调用。
+也可附实际界面图 `docs/images/focisive-overview.png`：实际 0.1.2 隔离界面、厂商识别图标、Codex 只读草稿及明确选择的 Kimi 参与者。草稿未发送。不是新模型调用或真实跨厂商完成证明。
 
-Optional actual interface: `docs/images/focisive-overview.png`. Neutral public icons, isolated fresh profile, unsent sample draft. Real local CLI discovery, not six-provider or account acceptance; no inference was invoked.
+Optional actual interface: `docs/images/focisive-overview.png`. Actual isolated 0.1.2 UI, provider identifiers, Codex read-only draft and explicitly selected Kimi recipient; the draft is unsent. Not new inference or evidence of cross-provider task completion.
+
+**X 推荐直接上传录屏 / Recommended X attachment:** [focisive-demo.mp4](images/focisive-demo.mp4)（43 秒，1600 × 900，可原文件上传；真实 0.1.2 界面录制，展示此前已验证的 Antigravity 回复、伙伴切换和未发送草稿，非新的推理或跨厂商闭环）. [封面 / Poster](images/focisive-demo-poster.png) · [GIF preview](images/focisive-demo.gif).
 
 **拟发布文案，未代发 / Draft copy only. Not posted.**

@@ -1,4 +1,4 @@
-/* Match the predecessor application's original provider icon framing.
+/* Display provider marks in their intended proportions.
    These rules do not alter the Focisive app mark or the broader UI. */
 .avatar.agy img,.avatar.kimi img,.avatar.mcode img,.avatar.codex img{width:121%;max-width:none;border-radius:23%}
 .avatar.claude{background:#faeee6;border-radius:23%}

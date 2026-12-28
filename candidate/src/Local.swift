@@ -12,7 +12,7 @@ struct LocalTools {
         let p=Process(), out=Pipe(), end=DispatchSemaphore(value:0)
         p.executableURL=URL(fileURLWithPath:shell)
         p.currentDirectoryURL=home
-        p.arguments=["-ilc",#"printf '\nZC_PATH=%s\n' "$PATH""#]
+        p.arguments=["-ilc",#"printf '\nFOCISIVE_PATH=%s\n' "$PATH""#]
         p.standardInput=FileHandle.nullDevice
         p.standardOutput=out
         p.standardError=FileHandle.nullDevice
@@ -28,8 +28,8 @@ struct LocalTools {
         guard fcntl(fd,F_SETFL,O_NONBLOCK) != -1 else {return ""}
         var buffer=[UInt8](repeating:0,count:65536)
         let n=read(fd,&buffer,buffer.count)
-        guard n>0,let row=String(decoding:buffer[..<n],as:UTF8.self).split(separator:"\n").last(where:{$0.hasPrefix("ZC_PATH=")}) else{return ""}
-        return String(row.dropFirst(8))
+        guard n>0,let row=String(decoding:buffer[..<n],as:UTF8.self).split(separator:"\n").last(where:{$0.hasPrefix("FOCISIVE_PATH=")}) else{return ""}
+        return String(row.dropFirst("FOCISIVE_PATH=".count))
     }
     static func discover()->LocalTools {
         let env=ProcessInfo.processInfo.environment
@@ -61,9 +61,8 @@ struct LocalTools {
         entries=found
         // Recognize a previously configured local mcode launcher only if it
         // resolves to the executable already selected by PATH. No shim is
-        // installed/copied and no legacy chat data is read.
-        let launchers = ["Library/Application Support/Focisive/Runtime/mcode/cli.js",
-                         "Library/Application Support/在场/Runtime/mcode/cli.js"]
+        // installed/copied and no chat data is read.
+        let launchers = ["Library/Application Support/Focisive/Runtime/mcode/cli.js"]
         if let active=found["mcode"], found["node"] != nil {
             wrapper=launchers.map{root.appendingPathComponent($0)}.first{
                 fm.fileExists(atPath:$0.path) &&

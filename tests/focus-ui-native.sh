@@ -12,7 +12,7 @@ cp candidate/src/Info.plist "$T/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.focisive.qa.focus-ui-qa' "$T/Info.plist"
 cp candidate/src/*.js candidate/src/*.html candidate/src/*.css candidate/src/*.py "$T/Resources/"
 cp -R candidate/src/marks "$T/Resources/"
-if [[ -d candidate/local-provider-marks && "${FOCISIVE_BRAND_ASSETS:-auto}" != neutral ]]; then
+if [[ -d candidate/local-provider-marks && "${FOCISIVE_BRAND_ASSETS:-auto}" == local ]]; then
   for id in codex agy kimi mcode claude codebuddy; do
     test -f "candidate/local-provider-marks/$id.png" && test ! -L "candidate/local-provider-marks/$id.png"
     cp "candidate/local-provider-marks/$id.png" "$T/Resources/marks/$id.png"

@@ -30,4 +30,4 @@ cp assets/provider-marks.local.css "$dest/provider-marks.css"
  /usr/bin/shasum -a 256 "${ids[@]/%/.png}" provider-marks.css
 ) > "$dest/SHA256SUMS.txt"
 printf 'Imported six owner-supplied provider icons into the private ignored local-assets folder.\n'
-printf 'No public redistribution permission is inferred; the public source fallback remains unchanged.\n'
+printf 'No public redistribution permission is inferred; the tracked provider identifiers remain unchanged.\n'

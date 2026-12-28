@@ -323,7 +323,7 @@ if(raw.includes('function addMember(')){
 
 if(raw.includes('function setProfile(')){
  for(const who of ['codex','agy','kimi','mcode','claude','codebuddy']){
-  test('1.5 | '+who+' 模型透传、单次分工和常用人设复原',async()=>{
+  test('Account / task routing | '+who+' 模型透传、单次分工和常用人设复原',async()=>{
     const z=rig();z.openLead(who)
     const effort=who==='kimi'?'':'high'
     a.ok(z.evaluate(`setProfile('${who}','demo/model','${effort}','常用设定')`))
@@ -338,14 +338,14 @@ if(raw.includes('function setProfile(')){
   })
  }
  for(const v of ['--help','cli id','a\nb','x;test','a'.repeat(129),'$(date)','a\u0000b']){
-   test('1.5 | 拒绝模型参数 '+JSON.stringify(v).slice(0,18),()=>a.equal(rig().evaluate(`setProfile('codex',${JSON.stringify(v)},'')`),false))
+   test('Account / task routing | 拒绝模型参数 '+JSON.stringify(v).slice(0,18),()=>a.equal(rig().evaluate(`setProfile('codex',${JSON.stringify(v)},'')`),false))
  }
- test('1.5 | 账户设置白名单',()=>{
+ test('Account / task routing | 账户设置白名单',()=>{
   const z=rig()
   for(const s of ["'kimi','m','high'","'no','m',''","'codex','m','fast'","'codex','m','','a'.repeat(241)"])a.equal(z.evaluate('setProfile('+s+')'),false)
   a.equal(z.evaluate("setProfile('codex','x'.repeat(128),'high','a'.repeat(240))"),true)
  })
- test('1.5 | /usage 本地截获，未派单和写入聊天',async()=>{
+ test('Account / task routing | /usage 本地截获，未派单和写入聊天',async()=>{
    const z=rig();z.current().roles={codex:'测试'};z.current().attachment={text:'私有内容'}
    await z.submit('  /usage  ')
    a.equal(z.calls.length,0);a.equal(z.current().rows.length,0);a.equal(z.evaluate('quotaJob.agent'),'codex')
@@ -355,7 +355,7 @@ if(raw.includes('function setProfile(')){
    a.equal(z.evaluate("quotas.get('codex').rows[0].left"),42)
    z.evaluate('save()');a.ok(!JSON.stringify(z.saves.at(-1)).includes('5 小时'))
  })
- test('1.5 | 余量查询不重复、批量串行、过滤迟到和错投',()=>{
+ test('Account / task routing | 余量查询不重复、批量串行、过滤迟到和错投',()=>{
    const z=rig()
    z.evaluate('refreshQuota();refreshQuota()')
    const id=z.evaluate('quotaJob.id')
@@ -370,7 +370,7 @@ if(raw.includes('function setProfile(')){
    a.equal(z.evaluate('quotaJob'),null);a.equal(z.evaluate('quotas.size'),6)
    a.equal(z.evaluate("quotas.get('codebuddy').error"),'unsupported')
  })
- test('1.5 | 异常回报不当余额，未知和零分开',()=>{
+ test('Account / task routing | 异常回报不当余额，未知和零分开',()=>{
    const z=rig()
    for(const left of [undefined,NaN,null,-1,101,Infinity,'5',0,100,36.7]){
      z.evaluate("refreshQuota('kimi')")
@@ -380,7 +380,7 @@ if(raw.includes('function setProfile(')){
      else a.equal(r.error,'unknown')
    }
  })
- test('1.5 | 查询与聊天共用上限，任务可并行',async()=>{
+ test('Account / task routing | 查询与聊天共用上限，任务可并行',async()=>{
    const z=rig()
    z.evaluate("db.limit=3;refreshQuota('codex')")
    const work=['a','b','c'].map(x=>z.submit(x))
@@ -390,18 +390,18 @@ if(raw.includes('function setProfile(')){
    for(const i of [0,2,1])await z.answer(i)
    await Promise.all(work)
  })
- test('1.5 | 删除伙伴后不显示其在途结果',()=>{
+ test('Account / task routing | 删除伙伴后不显示其在途结果',()=>{
    const z=rig()
    z.evaluate("refreshQuota('kimi');removeMember('kimi')")
    z.receive({op:'quota',id:z.evaluate('quotaJob.id'),agent:'kimi',report:{rows:[{name:'月',left:3}]}})
    a.equal(z.evaluate("quotas.has('kimi')"),false)
  })
- test('1.5 | 正文提到 /usage 仍是普通消息',async()=>{
+ test('Account / task routing | 正文提到 /usage 仍是普通消息',async()=>{
    const z=rig(),p=z.submit('解释 /usage 的作用')
    a.equal(z.evaluate('quotaJob'),null)
    await z.answer(0);await p
  })
- test('1.5 | 并行任务的主控设置、助手角色互相隔离',async()=>{
+ test('Account / task routing | 并行任务的主控设置、助手角色互相隔离',async()=>{
    const z=rig()
    z.evaluate("setProfile('codex','old','high')")
    z.current().roles={kimi:'校对专员',codex:'主控身份'}
@@ -412,7 +412,7 @@ if(raw.includes('function setProfile(')){
    a.equal(z.calls[2].model,'old');a.match(z.calls[2].prompt,/主控身份/);a.doesNotMatch(z.calls[2].prompt,/校对专员/)
    await z.answer(2);await x
  })
- test('1.5 | 改派沿用工作职责、替补使用自己的模型',async()=>{
+ test('Account / task routing | 改派沿用工作职责、替补使用自己的模型',async()=>{
    const z=rig();z.evaluate("setProfile('agy','a','medium')")
    z.current().roles={kimi:'校对专员'}
    const x=z.submit('找 Kimi');await z.answer(0,'限流',false);await x
@@ -420,7 +420,7 @@ if(raw.includes('function setProfile(')){
    a.equal(z.calls[1].model,'a');a.match(z.calls[1].prompt,/校对专员/);a.ok(z.calls[1].readOnly)
    await z.answer(1);await z.answer(2);await y
  })
- test('1.5 | 24 项在途上限，排队项可被清空',async()=>{
+ test('Account / task routing | 24 项在途上限，排队项可被清空',async()=>{
    const z=rig(),list=Array.from({length:24},(_,i)=>z.submit('观察 '+i))
    await z.submit('排队项 25');a.equal(z.runs.size,24);a.equal(z.calls.length,3);a.match(z.warn.at(-1),/24/)
    for(const r of [...z.runs.values()].reverse())z.stopTurn(z.current(),r.id)

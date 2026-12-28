@@ -228,7 +228,7 @@ enum ProviderReadBoundary {
     ]
     static let common=[".ssh",".gnupg",".aws",".azure",".kube",".docker/config.json",
         ".config/gh",".git-credentials",".netrc",".npmrc",".pypirc","Library/Keychains"]
-    static let appHistory=["Library/Application Support/Focisive","Library/Application Support/在场"]
+    static let appHistory=["Library/Application Support/Focisive",".Trash"]
     static func protected(agent:String?,home canonicalHome:String)->[String]{
         let names=common+roots.keys.sorted().filter{$0 != agent}.flatMap{roots[$0] ?? []}
         var seen=Set<String>()
@@ -300,7 +300,7 @@ struct LaunchIsolation {
             profile+="(allow file-read-data"+(readOnly ? "":" file-write*")+" (subpath "+path+"))"
         }
         if let image=image {profile+="(allow file-read-data (literal "+param(kernelPath(image.path))+"))"}
-        // Legacy mcode launcher remains a narrow read-only compatibility exception.
+        // A locally configured mcode launcher has a narrow read-only exception.
         if let wrapper=wrapper,agent=="mcode" {profile+="(allow file-read-data (subpath "+param(kernelPath(wrapper.deletingLastPathComponent().path))+"))"}
         // The credential rule comes LAST: an attachment or project overlapping a
         // known foreign provider/common credential store cannot grant access.

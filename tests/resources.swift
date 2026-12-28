@@ -95,7 +95,7 @@ import Darwin
         awaitCondition("drained quit"){closed && runner.jobs.isEmpty}
         awaitCondition("no leader or grandchild after quit"){gone("closing.pid") && gone("closing.child")}
         check(results["q"]?.1=="已停止","escalation after ignored TERM")
-        let leftovers=try fm.contentsOfDirectory(atPath:fm.temporaryDirectory.path).filter{$0.hasPrefix("zaichang-")}
+        let leftovers=try fm.contentsOfDirectory(atPath:fm.temporaryDirectory.path).filter{$0.hasPrefix("focisive-")}
         check(leftovers.isEmpty,"no temporary process output files")
     }
 }

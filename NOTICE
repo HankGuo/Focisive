@@ -31,10 +31,14 @@ directly copied source files:
 
 Artwork and names / 图形和名称
 ------------------------------
-The tracked Focisive mark and neutral initials badges are original project
-artwork (see assets/GenerateIcons.swift and assets/Focisive.svg). They are
-included under the project license. Provider names are used only to identify
-CLI compatibility; their marks, trademarks, services and CLI software belong
-to their respective owners. No affiliation, endorsement or trademark grant
-is claimed or implied. Optional owner-supplied local artwork is excluded
-from the repository, license and public build.
+The Focisive mark is original project artwork and included under MIT.
+Provider names and images under candidate/src/marks identify the corresponding
+third-party CLI integrations (OpenAI Codex, Google Antigravity, Moonshot AI
+Kimi, MiniMax Code, Anthropic Claude Code and Tencent CodeBuddy). The
+images were supplied by the project owner; the owners retain their respective
+rights. They are NOT licensed under Focisive's MIT license and no affiliation,
+endorsement, brand permission or right to reuse is granted or implied.
+Optional private local overrides stay outside the repository.
+
+定焦原创标识随 MIT 发布。六个第三方标识仅用于识别对应的本机 CLI，
+其权利归各自权利人，不纳入本项目 MIT 授权，不暗示官方合作、背书或授权。
