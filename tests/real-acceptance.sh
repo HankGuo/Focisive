@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 mode="${1:---quota-only}"
-case "$mode" in --quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero|--codex-resume-exhausted|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native) ;; *) echo 'usage: bash tests/real-acceptance.sh [--quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero <exhausted-QA-directory>|--codex-resume-exhausted <exhausted-QA-directory>|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native]' >&2; exit 2;; esac
+case "$mode" in --quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero|--codex-resume-exhausted|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native|--agy-codex-independent) ;; *) echo 'usage: bash tests/real-acceptance.sh [--quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero <exhausted-QA-directory>|--codex-resume-exhausted <exhausted-QA-directory>|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native|--agy-codex-independent]' >&2; exit 2;; esac
 if [[ "$mode" = --codex-resume-exhausted || "$mode" = --codex-restore-zero ]]; then test "$#" = 2; else test "$#" -le 1; fi
 source_digest="$(bash candidate/build.sh --digest)"
 repo="$PWD"
@@ -27,12 +27,12 @@ compile_only="${FOCISIVE_QA_COMPILE_ONLY:-0}"
 if [[ "$compile_only" == 1 ]]; then
   echo 'COMPILE ONLY — no account or model invocation; no E2E claim'
 else
-if [[ "$mode" = --codex || "$mode" = --codex-agy || "$mode" = --codex-resume-exhausted || "$mode" = --agy-codex-native ]]; then
+if [[ "$mode" = --codex || "$mode" = --codex-agy || "$mode" = --codex-resume-exhausted || "$mode" = --agy-codex-native || "$mode" = --agy-codex-independent ]]; then
   expected="$(command -v codex)"
   [[ -z "${OPENAI_API_KEY:-}${CODEX_API_KEY:-}${OPENAI_BASE_URL:-}${CODEX_HOME:-}" ]] || { echo 'BLOCKED: exported API credentials/custom URL; cannot prove subscription route'; exit 3; }
-  (cd "$work/project" && codex login status 2>/dev/null) | grep -q '^Logged in using ChatGPT$' || { echo 'BLOCKED: ChatGPT sign-in not independently confirmed'; exit 3; }
+  (cd "$work/project" && codex login status 2>&1) | grep -q '^Logged in using ChatGPT$' || { echo 'BLOCKED: ChatGPT sign-in not independently confirmed'; exit 3; }
 fi
-if [[ "$mode" = --agy || "$mode" = --agy-files || "$mode" = --codex-agy || "$mode" = --agy-codex-native ]]; then
+if [[ "$mode" = --agy || "$mode" = --agy-files || "$mode" = --codex-agy || "$mode" = --agy-codex-native || "$mode" = --agy-codex-independent ]]; then
   expectedAgy="$(command -v agy)"
   if [[ "$mode" = --agy || "$mode" = --agy-files ]]; then expected="$expectedAgy"; fi
   [[ -z "${GEMINI_API_KEY:-}${GOOGLE_API_KEY:-}${GOOGLE_APPLICATION_CREDENTIALS:-}${AGY_API_KEY:-}${ANTIGRAVITY_API_KEY:-}" ]] || { echo 'BLOCKED: exported API credentials; cannot prove included quota'; exit 3; }
@@ -60,7 +60,7 @@ cp assets/Focisive.icns "$bundle/Resources/Focisive.icns"
 /usr/bin/python3 -IB - "$work" "$mode" "$expected" "$expectedAgy" <<'PY'
 import pathlib,json,sys,secrets
 root=pathlib.Path(sys.argv[1]);mode=sys.argv[2]
-lead={'--agy':'agy','--agy-files':'agy','--kimi-oauth':'kimi','--codex':'codex','--codex-agy':'codex','--codex-resume-exhausted':'codex','--agy-codex-native':'agy'}.get(mode,'codex')
+lead={'--agy':'agy','--agy-files':'agy','--kimi-oauth':'kimi','--codex':'codex','--codex-agy':'codex','--codex-resume-exhausted':'codex','--agy-codex-native':'agy','--agy-codex-independent':'agy'}.get(mode,'codex')
 chat={'id':'realqa','lead':lead,'rows':[],'draft':'','time':0,'project':str(root/'project'),'cuts':[]}
 state={'active':'realqa','members':['codex','agy','kimi','mcode','claude','codebuddy'],'chats':[chat],'libraries':[{'path':str(root/'project'),'text':''}],'minutes':5,'limit':3}
 if mode not in ('--codex-resume-exhausted','--codex-restore-zero'):
@@ -95,7 +95,7 @@ import sys
 p=Path(sys.argv[1]);s=p.read_text();mode=sys.argv[2]
 allowed={'--codex':['codex'],'--codex-resume-exhausted':['codex'],
          '--agy':['agy'],'--kimi-oauth':['kimi'],'--codex-agy':['codex','agy','codex'],
-         '--agy-files':['agy','agy','agy'],'--agy-codex-native':['agy','codex','agy']}.get(mode,[])
+         '--agy-files':['agy','agy','agy'],'--agy-codex-native':['agy','codex','agy'],'--agy-codex-independent':['agy','codex']}.get(mode,[])
 marker='    let runner=Runner()'
 branch='        case "run":'
 assert s.count(marker)==1 and s.count(branch)==1
@@ -119,6 +119,11 @@ guard="""
                     runner.onResult(id,false,"原生续接未得到授权或租约确认，验收不允许另起付费请求",["started":false,"reason":"acceptance_budget"])
                     return
                 }
+            }
+            guard m["billingConsent"] as? Bool == false, let binding=m["billingToken"] as? String, !binding.isEmpty else {
+                print("REAL_BUDGET_BLOCK no fresh native quota proof or metered-consent requested; no inference");fflush(nil)
+                runner.onResult(id,false,"真实验收不允许付费授权或未经原生额度绑定的调用",["started":false,"reason":"acceptance_budget"])
+                return
             }
             acceptanceDispatchCount += 1
             print("REAL_DISPATCH "+acceptanceAgent+" "+id);fflush(nil)
@@ -219,6 +224,71 @@ if grep -q '^BLOCKED ' "$work/live.log"; then exit 3; fi
 if grep -q '^FAIL ' "$work/live.log"; then exit 1; fi
 if grep -q '^REAL_BUDGET_BLOCK' "$work/live.log"; then echo "FAIL unexpected native run blocked by harness budget"; exit 1; fi
 grep -q '^FINISH REAL_ACCEPTANCE' "$work/live.log"
+if [[ "$mode" = --agy || "$mode" = --codex || "$mode" = --kimi-oauth ]]; then
+  /usr/bin/python3 -IB - "$work" "$mode" <<'VERIFY_SINGLE'
+from pathlib import Path
+import sys,json
+root=Path(sys.argv[1]); agent={'--agy':'agy','--codex':'codex','--kimi-oauth':'kimi'}[sys.argv[2]]
+lines=(root/'live.log').read_text().splitlines()
+def ev(prefix): return [x.split() for x in lines if x.startswith(prefix+' ')]
+dispatch,starts,exits=ev('REAL_DISPATCH'),ev('REAL_NATIVE_START'),ev('REAL_NATIVE_EXIT')
+assert len(dispatch)==len(starts)==len(exits)==1, 'actual call count must be exactly one'
+assert dispatch[0][1:3]==starts[0][1:3]==exits[0][1:3] and starts[0][1]==agent
+assert starts[0][3]==exits[0][3] and exits[0][4:6]==['0','ok'], 'actual native process did not exit successfully'
+state=json.loads((root/'dev-state'/'聊天记录.json').read_text())
+chat=next(c for c in state['chats'] if c['id']=='realqa')
+users=[r for r in chat['rows'] if r.get('kind')=='user']
+replies=[r for r in chat['rows'] if r.get('kind')=='reply']
+assert len(users)==len(replies)==1 and not any(r.get('kind')=='delegation' for r in chat['rows'])
+r=replies[0]
+assert r.get('by')==agent and r.get('turn')==users[0].get('turn') and r.get('state')=='ok' and r.get('readOnly') is True
+assert r.get('body','').strip()=='FOCISIVE_REAL_'+agent.upper()+'_OK'
+assert not any((root/'project').iterdir()), 'read-only QA must leave project untouched'
+print('PASS actual one-call native process, original turn and exact response persisted; read-only project unchanged')
+VERIFY_SINGLE
+fi
+if [[ "$mode" = --agy-codex-independent ]]; then
+  /usr/bin/python3 -IB - "$work" <<'VERIFY_INDEPENDENT'
+from pathlib import Path
+import sys,json
+root=Path(sys.argv[1]); lines=(root/'live.log').read_text().splitlines()
+def ev(prefix): return [x.split() for x in lines if x.startswith(prefix+' ')]
+dispatch,starts,exits=ev('REAL_DISPATCH'),ev('REAL_NATIVE_START'),ev('REAL_NATIVE_EXIT')
+assert len(dispatch)==len(starts)==len(exits)==2, 'exactly two actual calls required; no retry'
+assert [x[1] for x in dispatch]==['agy','codex'] and {x[1] for x in starts}=={x[1] for x in exits}=={'agy','codex'}
+a,b={x[1]:x for x in starts},{x[1]:x for x in exits}
+for agent in ('agy','codex'):
+ assert a[agent][1:4]==b[agent][1:4] and any(x[1:3]==a[agent][1:3] for x in dispatch)
+assert a['agy'][3]!=a['codex'][3], 'distinct real native process IDs required'
+assert b['agy'][4:6]==['0','ok'],'uncancelled Agy native process must complete'
+state=json.loads((root/'dev-state'/'聊天记录.json').read_text())
+chats=[c for c in state['chats'] if any(r.get('kind')=='user' for r in c.get('rows',[]))]
+assert len(chats)==2 and {c['lead'] for c in chats}=={'agy','codex'}, 'independent chat isolation'
+answers={}
+for c in chats:
+ users=[r for r in c['rows'] if r.get('kind')=='user']
+ replies=[r for r in c['rows'] if r.get('kind')=='reply']
+ assert len(users)==len(replies)==1 and not any(r.get('kind')=='delegation' for r in c['rows'])
+ u,r=users[0],replies[0]
+ assert r['turn']==u['turn'] and r['by']==c['lead'] and r['readOnly'] is True
+ assert not any(r.get('state') in ('busy','queued','waiting') for r in c['rows'])
+ answers[c['lead']]=(u,r)
+assert answers['agy'][0]['turn']!=answers['codex'][0]['turn']
+assert answers['agy'][1]['state']=='ok' and answers['agy'][1]['body'].strip()=='FQINDEPENDENT_AGY_OK'
+assert not any((root/'project').iterdir()), 'read-only QA must leave project untouched'
+overlap=int(a['agy'][4])<int(b['codex'][6]) and int(a['codex'][4])<int(b['agy'][6])
+stop=ev('REAL_NATIVE_STOP')
+cancelled=b['codex'][5]=='cancelled' and answers['codex'][1]['state']=='stopped' and any(x[1:4]==[a['codex'][2],a['codex'][3],'0'] for x in stop)
+assert not any(x[1]==a['agy'][2] for x in stop), 'cancellation misrouted to Agy'
+if not cancelled:
+ assert b['codex'][4:6]==['0','ok'] and answers['codex'][1]['state']=='ok' and answers['codex'][1]['body'].strip()=='FQINDEPENDENT_CODEX_OK', 'non-cancelled task did not actually complete'
+print('REAL_INDEPENDENT overlap='+str(overlap)+' isolated_cancel='+str(cancelled))
+if not overlap or not cancelled:
+ print('PARTIAL no observed actual overlap or cancellation; not a passed independent concurrency/cancellation acceptance and no repeated call')
+ raise SystemExit(4)
+print('PASS actual independent cross-provider native process overlap, targeted cancellation, unaffected persisted Agy result and separate conversations')
+VERIFY_INDEPENDENT
+fi
 if [[ "$mode" = --codex-agy ]]; then
   test "$(awk '/^REAL_DISPATCH /{printf "%s ",$2}' "$work/live.log")" = 'codex agy codex '
   test "$(awk '/^REAL_NATIVE_START /{printf "%s ",$2}' "$work/live.log")" = 'codex agy codex '
@@ -322,10 +392,11 @@ overlap=starts[second]['start']<ends[first]['end'] and starts[first]['start']<en
 cancelled=second in stops and stops[second]['signalReturn']==0 and ends[second]['result']=='cancelled' and other['state']=='stopped'
 for k in ordered:
  print('NATIVE_PROCESS '+json.dumps({'key':k,**starts[k],**ends[k],'elapsedMs':ends[k]['end']-starts[k]['start'],'stop':stops.get(k)},ensure_ascii=False))
-assert all(v for k,v in checks.items() if k!='readExactFormatting'), 'one or more genuine disk/read/write checks failed'
+assert all(checks.values()), 'one or more genuine disk/read/write checks failed (including exact read formatting)'
 print('PASS real random disk file read, preserved original/outside guards and exact authorized new disk file')
 print('REAL_CONCURRENCY '+str(overlap)+'; actual second task '+other['state']+'; real process cancellation '+str(cancelled))
 if not overlap:print('PARTIAL two independent native tasks did not overlap during this sample; no repeat')
 if not cancelled:print('PARTIAL cancellation was not genuinely observed (possibly already completed); no repeat')
+if not overlap or not cancelled:raise SystemExit(4)
 CHECKFILES
 fi

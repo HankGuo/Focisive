@@ -3,7 +3,7 @@
   <h1>定焦 · Focisive</h1>
   <p><strong>聚焦一处，自己决策。</strong><br><strong>One place to focus. Your call.</strong></p>
   <p>macOS · Apple Silicon · 0.1.3 beta · MIT</p>
-  <p><a href="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml/badge.svg"></a></p>
+  <p><a href="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml"><img alt="Public GitHub CI (prior published source)" src="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml/badge.svg"></a></p>
   <p><a href="#快速开始--quick-start">快速开始 / Quick start</a> · <a href="docs/GUIDE.md">使用指南 / Guide</a> · <a href="docs/DESIGN.md">设计 / Design</a> · <a href="docs/SHARE.md">传播素材 / Share kit</a></p>
 </div>
 
@@ -56,15 +56,20 @@ Choose a non-sensitive project and agent. Try a read-only task first, then enabl
 
 ## 目前的验收范围 / What is verified
 
-| 真实记录 / Actual 0.1.2 evidence | 状态 / Status |
+**本机同源修复构建，未公开推送**（0.1.3 beta，本机源码指纹 552f18ec…）。GitHub 上的公开版本和 CI 徽章仍对应此前源码。以下将本机新记录与历史记录分开。
+
+**Local same-source fix build, not publicly pushed** (0.1.3 beta, local source fingerprint 552f18ec…). The public GitHub release and CI badge still refer to the earlier source.
+
+| 真实记录 / Actual evidence | 状态 / Status |
 | --- | --- |
-| Antigravity 实际只读模型请求 / Real read-only response | 通过 / Passed |
-| Codex 真实额度耗尽、任务挂起与保存 / Actual exhausted-quota pause and persistence | 通过 / Passed |
-| 跨厂商协作、额度恢复后完成 / Live cross-provider round trip, completion after refill | 待真实验收 / Pending |
+| Codex 单次只读完成，原任务结果落盘 / One Codex read-only call completed and persisted | 本机修复构建通过 / Local fix build passed |
+| Codex + Antigravity 两条独立任务实际进程交叠，定向取消 Codex，Antigravity 成功 / Two real independent processes overlapped, Codex cancelled, Antigravity completed | 本机修复构建通过 / Local fix build passed |
+| Codex 实际耗尽后暂停、恢复后手动重试完成 / Actual exhausted-quota pause and manual completion after refill | 此前构建的历史证据 / Prior-build evidence |
+| Antigravity → Codex → Antigravity 转派、原生续接与持久回执 / Delegation, native continuation and durable receipt | 此前构建的历史证据 / Prior-build evidence |
 
-其他四个 CLI 已有适配入口，尚未完成真实模型验收。0.1.3 是清理补丁；以上记录来自 0.1.2。应用使用现有账号与计费路径，不赠送额度，也不是完整的安全隔离工具。
+两项新增验收使用现有账号与真实 CLI，无 Mock 或付费 API 回退。其他四家尚未完成正向推理验收。本机额度路线与权限门控不能代替服务商身份认证、完整的读隔离或费用保证。云端节点没有接入本版。
 
-Four other CLI adapters are present without verified live inference. 0.1.3 is a cleanup patch; the evidence above is from 0.1.2. Focisive uses your existing accounts and billing routes, provides no free allowance, and is not a comprehensive security sandbox.
+The two new checks used real CLIs and existing accounts, with no mocks or paid API fallback. Positive inference for the other four CLIs remains unverified. Local billing and access controls are not provider identity attestation, comprehensive read isolation or an invoice guarantee. Remote nodes are not integrated.
 
 [完整验真、测试命令与使用边界 / Full verification, test commands & limits →](docs/GUIDE.md)
 

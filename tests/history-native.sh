@@ -11,10 +11,10 @@ echo "$work" > .work/history-native-last
 mkdir -p "$work/home" "$work/tmp"
 actual=$(env -i HOME="$work/home" CFFIXED_USER_HOME="$work/home" PATH="/usr/bin:/bin" ZDOTDIR="$work/home" SHELL=/bin/zsh TMPDIR="$work/tmp/" /usr/bin/swift -e 'import Foundation;print(FileManager.default.homeDirectoryForCurrentUser.path)')
 [[ "$actual" = "$work/home" ]] || { echo 'Unsafe Foundation HOME; refusing launch' >&2; exit 2; }
-mkdir -p "$work/baseline" "$work/current"
-git archive 0.1.0 candidate/src | tar -xf - -C "$work/baseline"
+# Test only the current source. Historical baseline evidence remains external
+# to this execution; do not launch retired binaries or require old tags.
 mkdir -p "$work/current/candidate";cp -R candidate/src "$work/current/candidate/src"
-for name in baseline current;do
+for name in current;do
   dest="$work/$name"; src="$dest/candidate/src"; T="$dest/HistoryQA.app/Contents"
   mkdir -p "$T/Resources" "$T/MacOS" "$dest/dev-state"
   cp "$src/Info.plist" "$T/Info.plist"
@@ -35,7 +35,7 @@ def snapshot(pid):
  data=subprocess.check_output(['/bin/ps','-p',str(pid),'-o','rss=,pcpu='],text=True).strip().split()
  return (int(data[0]),float(data[1])) if len(data)==2 else (0,0.)
 reports=[]
-for name in ('baseline','current'):
+for name in ('current',):
  for history in (0,1000):
   d=work/name; stateFile=d/'dev-state'/'聊天记录.json'; rows=[]
   for i in range(history):

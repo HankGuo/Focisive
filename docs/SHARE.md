@@ -1,8 +1,8 @@
 # 定焦 Focisive · 发布文案 / Launch copy
 
-> **使用说明（不随文发布）**：以下中英文是分别可复制的发布稿。GitHub 链接指向项目公开仓库。0.1.3 为个人早期 beta，不是全平台兼容承诺。配图 `docs/share-card.png` 仅使用项目自有标识，是协作概念图，不是产品截图；另可搭配首页的架构图、协作图与实际演示视频。
+> **使用说明（不随文发布）**：以下中英文是分别可复制的发布稿。GitHub 链接指向此前公开仓库。本机同源修复构建尚未公开推送；以下长文提及最新本机结果时明确区分，不代表链接所指源码已更新。0.1.3 是个人早期 beta，不是全平台兼容承诺。配图 `docs/share-card.png` 仅使用项目自有标识，是协作概念图，不是产品截图；另可搭配首页的架构图、协作图与实际演示视频。
 >
-> **Release note (not for posting):** Copy either language as appropriate. The link points to the public project repository. 0.1.3 is an early personal beta, not a compatibility guarantee. The share card, architecture and workflow images can accompany the demo. The card uses our own mark and illustrates the concept; it is not a product screenshot.
+> **Release note (not for posting):** Copy either language as appropriate. The link points to the earlier public repository. The local same-source fix build has not been publicly pushed; the long-form copy distinguishes its latest local evidence from the public source. 0.1.3 is an early personal beta, not a compatibility guarantee. The share card, architecture and workflow images can accompany the demo. The card uses our own mark and illustrates the concept; it is not a product screenshot.
 
 ## 1. X / Twitter
 
@@ -47,7 +47,7 @@ https://github.com/HankGuo/Focisive
 
 这不是要取代各家的 IDE 或原生客户端，也不是做企业级工作流。现阶段只为 Apple Silicon Mac 和个人使用设计，先不做云端、Intel 和企业版本。
 
-当前 0.1.3 仍是早期 beta：此前 0.1.2 已在真实本机检查过 Codex 额度耗尽时，任务被保存、停在待处理状态，没有发出推理请求；也验证过一次 Antigravity 的实际文本回复。但这不代表每家 CLI 的所有模型、账号和订阅都能跑通；跨厂商协作、原生会话续接、额度恢复后的完整链路仍在逐项验证。计费跟随各厂商，未知额度或身份不能当免费使用。它也不是完全隔离的安全沙箱，不建议给敏感生产项目直接开放访问。
+0.1.3 仍是早期 beta。此前构建真实验证过 Codex 耗尽挂起、恢复后手动重试完成，以及一次 Agy→Codex→Agy 真实依赖调用和原生续接。我的本机同源修复构建还独立测试了 Codex 单次响应、Agy 和 Codex 两个真实任务并行，定向取消 Codex、Agy 正常完成；这份修复源码尚未推送到公开 GitHub。其他四家正向推理以及当前源码的依赖链、恢复仍待复验。计费跟随各厂商，未知不表示免费；应用不是完全隔离的安全沙箱，请先用非敏感项目。
 
 为什么叫定焦？是因为我更希望 AI 把事情推着走，而不是逼我把注意力切成六份。
 
@@ -86,7 +86,7 @@ Focisive uses the local CLIs you install and sign in to yourself. Your subscript
 
 It isn't meant to replace anyone's IDE or native client, and it isn't an enterprise workflow platform. It's currently designed for personal use on Apple Silicon Macs. Cloud agents, Intel and enterprise deployment are deferred.
 
-0.1.3 is an early beta. In 0.1.2 I verified on my real machine that when Codex had exhausted its quota, a task was saved and paused without an inference request. I also verified one actual Antigravity text response. These checks do not establish compatibility with every CLI, model, account or subscription. Cross-provider coordination, provider-native session continuation and the complete path from quota restoration to a completed task are being verified separately. Billing is provider-dependent; unknown usage or account state does not mean free access. The app is not a fully isolated security sandbox. Use a non-sensitive test project.
+0.1.3 is an early beta. Earlier builds verified a real exhausted Codex task, manual recovery after refill and one real dependent Agy→Codex→Agy round trip with native continuation. My local same-source fix build also independently verified a single Codex response and two real Agy/Codex tasks running in parallel, stopping Codex while Agy completed. That fix source has not yet been pushed to public GitHub. Positive inference for the other four providers and current-source revalidation of the dependent chain and refill remain outstanding. Billing follows providers; unknown does not mean free. This app is not a fully isolated security sandbox. Use a non-sensitive test project.
 
 I call it Focisive because I'd rather have my AI tools move the work forward than force me to split my attention six ways.
 

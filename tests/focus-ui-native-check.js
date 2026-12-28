@@ -77,6 +77,14 @@
   await until(()=>$('#pathText')?.textContent===focusQAProject,'native project validation')
   click('[data-do=apply]');await until(()=>current().project===focusQAProject,'project applied')
   const first=current(),tt=Date.now(),turn='qa-final-turn'
+  const uncertainTurn='qa-uncertain-write'
+  first.rows=[{id:'qa-write-question',turn:uncertainTurn,by:'me',kind:'user',state:'ok',body:'【合成界面样本】写任务',ts:tt-2,route:{authVersion:3,profiles:{[lead]:{model:'',effort:''}}}},
+    {id:'qa-write-result',turn:uncertainTurn,by:lead,kind:'reply',state:'fail',body:'【合成界面样本】写入未确认',ts:tt-1,readOnly:false,launched:true,uncertainWrite:true,config:{model:'',effort:''}}]
+  save();render()
+  click('[data-do=retry][data-id=qa-write-result]')
+  assert(sheet.open&&$('#sheetTitle').textContent==='上次写入结果未确认'&&$('[data-do=confirmWriteRetry]').disabled,'uncertain write retry requires explicit review before any new invocation')
+  click('#writeReviewChecked');assert(!$('[data-do=confirmWriteRetry]').disabled,'review acknowledgement enables retry')
+  click('[data-do=close]');assert(!runs.size&&!active.size,'cancel write review launches no work')
   // Synthetic local UI-only history; never interpreted as actual provider responses.
   const user={id:'qa-question',turn,by:'me',kind:'user',state:'ok',body:'【合成界面样本】比较两个方案',ts:tt}
   const final={id:'qa-final',turn,by:lead,kind:'reply',state:'ok',body:'【合成界面样本】主控建议先做 A。',ts:tt+2,chain:[{child:'qa-child'}]}

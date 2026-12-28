@@ -2,9 +2,9 @@
 
 [返回首页 / Back to README](../README.md) · [设计与边界 / Design](DESIGN.md)
 
-当前构建为 0.1.3 beta；下列 0.1.2 实测仅说明此前版本的验收范围。
+当前记录为 **0.1.3 beta 本机同源修复构建，未公开推送**（2026-12-28，源码指纹 552f18ec…）。以下区分本次真实验收与此前 0.1.2 / 0.1.3 公开构建的历史证据。GitHub 公开仓库仍为此前版本。
 
-The current build is 0.1.3 beta. Live 0.1.2 results below document the earlier release and are not additional tests of 0.1.3.
+This records the **0.1.3 beta local same-source fix build, not publicly pushed** (2026-12-28, source fingerprint 552f18ec…). The current live checks are distinguished from historical evidence from the earlier 0.1.2 / 0.1.3 builds. The public repository still carries the prior source.
 
 [完整演示录屏 / Full UI walkthrough (43s MP4)](images/focisive-demo.mp4) · [界面原图 / Actual UI screenshot](images/focisive-overview.png)
 
@@ -39,8 +39,8 @@ This diagram describes the routing design, not a successful cross-provider test.
 
 ### 环境要求 / Requirements
 
-- Apple Silicon（arm64）Mac。构建目标为 macOS 13+，目前只在开发者的一台 Mac 上实测；不承诺所有 macOS 版本。<br>
-  Apple Silicon Mac (arm64), with macOS 13+ as the build target. Only the developer's present Mac has been tested.
+- Apple Silicon（arm64）Mac。构建目标为 macOS 13+，目前在开发者本机真实验证，旧公开源码另有离线 arm64 CI；不承诺所有 macOS 版本。<br>
+  Apple Silicon Mac (arm64), with macOS 13+ as the build target. Live testing is on the developer's Mac; earlier public source also passed offline arm64 CI.
 - Apple Command Line Tools / Swift，如未安装，执行 <code>xcode-select --install</code>。<br>
   Install Apple Command Line Tools / Swift if needed.
 - 按需自行安装、登录、验证 CLI。无需安装全部成员。定焦不赠送额度，不替代官方订阅，也不替你切换计费来源。<br>
@@ -48,8 +48,8 @@ This diagram describes the routing design, not a successful cross-provider test.
 
 ### 从源码构建 / Build from source
 
-从 GitHub 获取 [HankGuo/Focisive](https://github.com/HankGuo/Focisive) 的源码；已经拥有本地源码时，直接从构建命令开始。<br>
-Get the source from [HankGuo/Focisive](https://github.com/HankGuo/Focisive). If you already have the checkout, start at the build command.
+从 GitHub 获取 [HankGuo/Focisive](https://github.com/HankGuo/Focisive) 的公开源码（不含尚未推送的本机修复）；已经拥有本地修复源码时，直接从构建命令开始。<br>
+Get the public source from [HankGuo/Focisive](https://github.com/HankGuo/Focisive) (not the unpublished local fixes). If you have the local fix checkout, start at the build command.
 
     git clone https://github.com/HankGuo/Focisive.git
     cd Focisive
@@ -71,14 +71,14 @@ Start with one CLI that already works in your terminal. Send a read-only task, c
 
 These are launch-adapter entries present in the source, not endorsements or universal compatibility claims. CLI versions, trust settings, accounts, selected models, allowances and network conditions all affect readiness.
 
-| CLI | 调用状态 / Live status for 0.1.2 | 额度查询 / Quota lookup |
+| CLI | 本机修复构建调用状态 / Local fix-build live status | 额度查询 / Quota lookup |
 | --- | --- | --- |
-| Antigravity (agy) | 已验证一次只读文本 / One real read-only text request passed | 官方数据路径，已验 / Official route, checked |
-| Codex (codex) | 实际额度耗尽挂起已验；正向推理待验 / Actual exhausted-account pause verified; positive inference pending | 官方默认 ChatGPT 账号路径，已验 / Official default ChatGPT account route, checked |
-| Kimi Code (kimi) | 启动适配；正向未验 / Adapter present; positive inference not verified | CLI 查询/解析已实现，当前账号未验 / CLI query/parser implemented; current account unverified |
-| MiniMax Code (mcode) | 启动适配；正向未验 / Adapter present; positive inference not verified | CLI 查询/解析已实现，当前账号未验 / CLI query/parser implemented; current account unverified |
-| Claude Code (claude) | 启动适配；正向未验 / Adapter present; positive inference not verified | CLI 查询/解析已实现，当前账号未验 / CLI query/parser implemented; current account unverified |
-| CodeBuddy (codebuddy) | 启动适配；正向未验 / Adapter present; positive inference not verified | 暂无可信余额查询 / Not supported as a trusted balance query |
+| Antigravity (agy) | 本次独立并发中真实返回成功 / Completed during real independent concurrency | 隔离订阅测试环境正额度已验 / Included allowance checked in isolated subscription test environment |
+| Codex (codex) | 本次单次真实只读成功；并发时定向取消 / Single real read-only call completed; targeted stop during concurrency | 默认 ChatGPT 路径正额度已验 / Included ChatGPT allowance checked |
+| Kimi Code (kimi) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 权限阻塞 / Permission blocked |
+| MiniMax Code (mcode) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 未知 / Unknown |
+| Claude Code (claude) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 目录信任阻塞 / Workspace trust blocked |
+| CodeBuddy (codebuddy) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 暂无可信余额查询 / Unsupported trusted quota query |
 
 **关于模型与思考强度：** 定焦能按伙伴保存并传入模型与思考强度请求；实际生效以 CLI/服务商返回为准，选择项不等于服务端已验证的能力。
 
@@ -90,15 +90,15 @@ These are launch-adapter entries present in the source, not endorsements or univ
 
 The table deliberately separates implementation, local behavior, and real-provider verification. Future revisions will update the evidence rather than promote a design claim into a test result.
 
-| 功能 / Capability | 0.1.2 证据边界 / Evidence boundary |
+| 功能 / Capability | 本机修复构建证据边界 / Local fix-build evidence |
 | --- | --- |
-| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 本机原生 UI 与调度、状态策略通过验证；旧版真并发是历史证据，不替代本版本真多模型并发 / Verified in native UI and scheduling policy; prior-release live concurrency is not current multi-provider E2E |
-| 默认只读、角色授权、原文单独共享 / Read-only defaults, routing and content permissions | 本机策略与系统防护测试 / Local policy and OS protection tests |
-| 本机 CLI 拉起与文本回复 / Native CLI text response | 实际 Antigravity 已通过一次 / One actual Antigravity request passed |
-| 额度耗尽、停止派发、持久保存 / Exhausted-quota pause and persistence | 已使用实际耗尽的 Codex 账号验证，包括重启后同任务保持挂起、无推理；实际重置后完成仍待验 / Verified using an exhausted Codex account, including restart without inference; completion after refill remains pending |
-| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 策略与回执合同已验；真实跨厂商闭环待验 / Policy and receipt contract verified; live cross-provider round trip pending |
-| 同任务 Agy 原生会话预览 / Optional same-task Agy native session | 确定性合同已验，真实服务商原生续接待验；默认是有限的便携上下文 / Deterministic contract tested, live provider continuation pending; bounded portable context remains the default |
-| 写入、取消和恢复 / Writes, cancellation and recovery | 本版真实本机过程与系统边界测试；旧版真实文件/取消有历史证据，本版本多供应商写入待验 / Current local process and OS-boundary tests; prior live file/cancel evidence is historical, current multi-provider write E2E pending |
+| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 本次真实 Codex、Agy 两任务进程交叠，实际定向停止前者，后者正常退出并落盘（20断言）；不证明六家同时可用 / Two real independent processes overlapped; Codex stopped, Agy completed and persisted (20 checks). Not six-provider concurrency |
+| 默认只读、角色授权、原文单独共享 / Read-only defaults, routing and content permissions | 本机策略、系统防护及真实 UI；不构成 DLP / Local policy, OS protection and actual UI; not DLP |
+| 本机 CLI 拉起与文本回复 / Native CLI text response | 本次 Codex 单调用10断言、Agy 在独立双任务中成功；真实主控模型身份未独立认证 / Codex single call (10 checks), Agy completed in independent dual task; service-side model identity was not independently attested |
+| 额度耗尽、停止派发、持久保存 / Exhausted-quota pause and persistence | 0.1.2 实际耗尽时挂起；此前0.1.3实际重置后保留同一任务手动重试成功。本次修复源码尚未再次完成真实耗尽→恢复闭环 / Historical actual exhaustion in 0.1.2 and same-task manual recovery in earlier 0.1.3; this fix build has not re-run the complete live exhaustion-to-refill path |
+| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 旧0.1.3实际 Agy→Codex→Agy 成功；本次策略回归通过，但未重跑这条真实依赖链 / Earlier 0.1.3 live Agy→Codex→Agy passed; current policy regression passed, live dependent chain not repeated |
+| 同任务 Agy 原生会话预览 / Optional same-task Agy native session | 旧0.1.3 实际原生 ID 续接通过，本次确定性契约通过；默认仍为有限的便携上下文 / Earlier 0.1.3 live same-session continuation passed; current deterministic contract passed. Bounded portable context remains default |
+| 写入、取消和恢复 / Writes, cancellation and recovery | 本次真实定向取消、系统边界、整轮项目写锁与重试确认策略及 UI；本版本多厂商真实写入待验 / Current real targeted stop, OS boundaries, turn-scoped write lease and review UI; multi-provider live writes remain unverified |
 
 尚未实现的范围：云端 OpenClaw / Hermes 节点、Intel Mac、移动端、企业权限体系、跨供应商共享原生记忆、完整模型流式过程、应用退出后持续运行和自动撤销文件操作。没有以这些方向作为本版卖点。
 
@@ -110,10 +110,10 @@ Not implemented: remote OpenClaw/Hermes nodes, Intel Macs, mobile apps, enterpri
   Read-only is the default. Project writes and collaboration require explicit authorization. A pasted, quoted or model-generated @ name does not grant it. Raw content is not automatically distributed to unapproved recipients, but model-written handoffs may still quote some source material. This is not a data-loss-prevention product.
 - 伙伴进程在本机运行，模型请求仍可能发到各自供应商或你所在 CLI 的配置地址。非 Codex 采用 macOS 系统防护限制已知其他 CLI 与部分敏感位置；Codex 使用自身沙盒。不是全目录读隔离、网络隔离或任意进程白名单，不能用于不可信项目或敏感资料防泄漏。<br>
   Agent processes run locally, but model requests may reach their providers or the endpoints configured in your CLI. macOS protection restricts known other-provider entry points and some sensitive locations for non-Codex agents; Codex uses its native sandbox. This is not full read isolation, network isolation or arbitrary-process confinement.
-- 确认某套餐窗口耗尽时保存并挂起，不会因为预计重置时间到了就自动重发。已知 API 计费、计费不明和余额不能确认时，需要适用的风险确认；未知不表示免费。定焦不保证最终账单，也不拦截全部外部工具的费用。<br>
-  A confirmed exhausted allowance saves and pauses work, with no automatic replay at the estimated reset. Known API billing, unverified billing or unconfirmed applicable allowance require appropriate risk acknowledgement. Unknown is not free; Focisive cannot guarantee the final invoice or prevent all external tool charges.
-- 聊天与附件保存在本机用户应用支持目录（<code>~/Library/Application Support/Focisive</code>），不是项目开源的一部分；停止任务不能撤销已经发生的写入。不自动提交 Git。<br>
-  Chats and attachments live in the local user's Application Support folder, not the public project. Stopping a task does not undo writes that already occurred. There are no automatic Git commits.
+- 确认某套餐窗口耗尽时保存并挂起，不会因为预计重置时间到了就自动重发。已知 API 计费、计费不明和余额不能确认时，需要适用的风险确认；未知不表示免费。本机修复构建通过短效原生证明绑定可观察账号/路径变化；显式 API 路线或项目配置不一致需重新确认，不在后台静默切换计费来源。不是服务商身份认证，无法保证账单或阻止全部外部费用。<br>
+  A confirmed exhausted allowance saves and pauses work, with no automatic replay at the estimated reset. Known API billing, unverified billing or unconfirmed applicable allowance require appropriate risk acknowledgement. Unknown is not free. The local fix binds short-lived native proof to observable account and route metadata; explicit API paths or project-specific route mismatches require new confirmation and never silently change billing routes. This is not provider identity attestation and cannot guarantee invoices or all external tool charges.
+- 聊天与附件保存在本机用户应用支持目录（<code>~/Library/Application Support/Focisive</code>），不是项目开源的一部分；停止任务不能撤销已经发生的写入。未确认写入结果时必须核对产物并明确确认重试；同厂商调用串行，同项目有写任务时按整轮持有写租约。不自动提交 Git。<br>
+  Chats and attachments live in the local user's Application Support folder, not the public project. Stopping does not undo writes. Uncertain writes require explicit review before retry; same-provider invocations are serialized, and a write-enabled task retains a project lease for the round. There are no automatic Git commits.
 
 更多细节见 [设计文档 / Design notes](DESIGN.md)。发现安全问题时，不要在公开 issue 粘贴凭证、账号信息、完整日志、私人项目路径或真实消息。
 
@@ -121,9 +121,9 @@ See [Design notes](DESIGN.md) for details. Never paste credentials, account data
 
 ## 测试 / Testing
 
-0.1.3 本机回归：静态检查、解析、策略、会话、系统防护（89/89）、实际本地进程生命周期（17/17）、品牌界面及 2,000 行历史测试通过。旧的隔离合成转派夹具仍有过时的 PATH 假设，未通过；它不是实际供应商模型测试，也不计入本版验收。
+本机修复构建独立回归10/10组通过：策略132/132、解析13/13、会话64/64、原生安全102/102及额度子进程12/12、生命周期17/17和分类14/14；实际 WKWebView 验证写入结果不确定时确认、取消不执行，当前源码 arm64 签名构建、资源、磁盘持久化均通过。两个实际本机 2,000 行/45次变更历史性能样本 P95 分别为88ms和120ms，宿主负载影响结果，不能承诺稳定低于100ms。原过时合成转派诊断已移除；不再构建旧版本作为当次历史性能对照。
 
-0.1.3 native regression: static, parser, policy, session, OS protection (89/89), actual local process lifecycle (17/17), branded UI and 2,000-row history checks passed. A legacy isolated synthetic handoff fixture has a stale PATH assumption and failed; it is not a real-provider test or part of the release acceptance claim.
+Independent local fix build regression passed 10/10 suites: policy 132/132, parser 13/13, session 64/64, native security 102/102 plus quota subprocess 12/12, lifecycle 17/17 and classifier 14/14. Actual WKWebView verified the uncertain-write confirmation and cancellation without dispatch. The current arm64 signed build, resources and disk persistence passed. Two local 2,000-row / 45-mutation measurements recorded P95 of 88ms and 120ms; host load varies, so stable sub-100ms is not claimed. Obsolete synthetic handoff diagnostics were removed; history regression now tests only the current source.
 
 在本仓库根目录执行。以下层次不混算，模拟桥接进程不会被列作真实供应商。
 
@@ -157,18 +157,21 @@ Live-provider checks require a verified signed-in CLI, its applicable allowance 
     bash tests/check.sh real --codex
     bash tests/check.sh real --kimi-oauth
     bash tests/check.sh real --agy-codex-native
+    # Real independent cross-provider tasks; no automatic model fallback
+    bash tests/check.sh real --agy-codex-independent
     bash tests/check.sh real --codex-agy
 
     # Recovery using your own previously verified exhausted-task QA directory
     bash tests/check.sh real --codex-restore-zero /path/to/own-isolated-exhausted-qa
     bash tests/check.sh real --codex-resume-exhausted /path/to/own-isolated-exhausted-qa
 
-<code>FOCISIVE_QA_COMPILE_ONLY=1</code> 只编译测试包，**不是** E2E；logic、fixtures、旧诊断入口用于纯测试或合成进程测试。更多合同见 [核心策略](../tests/core-policy-contract.md) 和 [会话适配](../tests/session-adapter-contract.md)。
+<code>FOCISIVE_QA_COMPILE_ONLY=1</code> 只编译测试包，**不是** E2E；logic 与剩余 fixtures 是确定性或系统级诊断，不是模型验收。更多合同见 [核心策略](../tests/core-policy-contract.md) 和 [会话适配](../tests/session-adapter-contract.md)。
 
-<code>FOCISIVE_QA_COMPILE_ONLY=1</code> compiles a QA package only; it is **not** E2E. The logic, fixtures and legacy diagnostics use deterministic or synthetic state/processes. See the [core policy contract](../tests/core-policy-contract.md) and [session adapter contract](../tests/session-adapter-contract.md).
+<code>FOCISIVE_QA_COMPILE_ONLY=1</code> compiles a QA package only; it is **not** E2E. Logic and remaining fixtures are deterministic or system-level diagnostics rather than live model acceptance. See the [core policy contract](../tests/core-policy-contract.md) and [session adapter contract](../tests/session-adapter-contract.md).
 
-**0.1.3 本机回归 / Local regression:** 静态、解析、任务策略、会话契约、89 项实际 macOS 边界检查、17 项实际本机生命周期检查、原生 UI 与 2,000 行历史性能回归通过。单独的旧合成 handoff 诊断仍有过时发现路径断言，未列为真实验收。
-Static, parser, routing, session contract, 89 real macOS boundary checks, 17 real local lifecycle checks, native UI and a 2,000-row history regression passed. The separate legacy synthetic handoff diagnostic retains an obsolete discovery-path assertion and is not counted as live acceptance.
+实际模型验收在独立、同源、带预算保护与原生记录的 QA 包中运行，不是生产安装包的字节级 E2E。Codex 单调用10断言，Codex 与 Agy 独立任务加定向取消20断言（2实际启动、2实际结束、1次停止）。该 QA 父进程显式移除继承的 GOOGLE_CLOUD_PROJECT 配置变量，仅限隔离订阅测试；未修改用户全局环境、未开付费 API。真实额度恢复和 Agy 原生转派旧记录未替代本次测试。当前源码已在开发者本机安装并核验签名，尚未推到公开仓库。
+
+Real inference checks used an isolated, same-source QA bundle with native instrumentation and a dispatch budget; they were not byte-for-byte E2E of the installed production bundle. One Codex call (10 checks); independent Codex and Agy tasks plus targeted stop (20 checks, two actual process starts, two exits and one stop). The QA parent explicitly removed an inherited GOOGLE_CLOUD_PROJECT route setting for this isolated subscription test only; no global environment edits or paid API fallback. Earlier live refill and Agy handoff evidence is not substituted for current testing. Current source was installed and signature-verified locally, but has not been pushed publicly.
 
 ## 致谢 / Credits
 

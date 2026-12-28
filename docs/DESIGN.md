@@ -1,8 +1,8 @@
 # 定焦的设计与边界 / Focisive: Design and Boundaries
 
-这份文档写的是设计选择、现有实现与尚待验证的能力，不是竞品优劣排行。当前版本为 0.1.3 beta，真实模型验收记录来自 0.1.2。
+这份文档写的是设计选择、现有实现与尚待验证的能力，不是竞品优劣排行。当前记录为 0.1.3 beta **本机同源修复构建，未公开推送**；新旧真实验收分别标注。
 
-This is an explanation of design choices, implementation and verification limits, not a competitor ranking. The current version is 0.1.3 beta; live model acceptance records are from 0.1.2.
+This is an explanation of design choices, implementation and verification limits, not a competitor ranking. This records the 0.1.3 beta **local same-source fix build, not publicly pushed**; historical and current live evidence are distinguished.
 
 ## 1. 设计原点 / Design origin
 
@@ -23,9 +23,9 @@ It is a local personal app using Swift/AppKit and bundled WebKit resources. It i
 - **原生模型会话** 是服务商自身的会话标识。通常应用构建有限的可携带任务上下文再次发给 CLI，而不是假装已经延续服务商记忆。<br>
   A **native provider session** belongs to that provider. Normally Focisive sends bounded portable task context on each CLI request rather than pretending to carry the provider's memory forward.
 
-Agy 原生续接是明确 opt-in 的预览功能。它在同一任务、同一步、同项目、同模型/强度和同授权条件下验证 CLI 结构化成功返回的 UUID，并把实际 ID 传给后续请求；身份、租约或回包不匹配时失败关闭，不替用户静默再开一次新请求。租约短期存在内存、不跨重启或伙伴，本版仍待真实原生服务商闭环实测。Codex 仍使用 ephemeral 执行，不承诺原生续接。不是账户一致性或付费路径认证系统。
+Agy 原生续接是明确 opt-in 的预览功能。它在同一任务、同一步、同项目、同模型/强度和同授权条件下验证 CLI 结构化成功返回的 UUID，并把实际 ID 传给后续请求；身份、租约或回包不匹配时失败关闭，不替用户静默再开一次新请求。租约短期存在内存、不跨重启或伙伴，此前0.1.3已验证真实 Agy→Codex→Agy 三次依赖调用与原生 ID 续接，本机修复构建只完成会话契约及独立任务真实并发，未重复该依赖链。Codex 仍使用 ephemeral 执行，不承诺原生续接。不是账户一致性或付费路径认证系统。
 
-Agy's native continuity is an explicit opt-in preview. For the same task, step, project, model/effort and authorization, it checks a UUID from a successful structured CLI response and passes it to the next request. A missing, expired or mismatched lease or response fails closed rather than silently creating a fresh request. Leases are short-lived and in memory, not shared across agents or restarts. Live provider-native continuation still needs verification in this version. Codex remains ephemeral. This is not an attestation of external account identity or billing.
+Agy's native continuity is an explicit opt-in preview. For the same task, step, project, model/effort and authorization, it checks a UUID from a successful structured CLI response and passes it to the next request. A missing, expired or mismatched lease or response fails closed rather than silently creating a fresh request. Leases are short-lived and in memory, not shared across agents or restarts. Earlier 0.1.3 verified an actual three-call Agy→Codex→Agy dependent chain with native session continuity. The local fix has completed the session contract and real independent concurrency, but has not repeated that dependent chain. Codex remains ephemeral. This is not an attestation of external account identity or billing.
 
 ## 3. 消息如何走 / Message flow
 
@@ -70,13 +70,13 @@ Lead answers get priority in the interface. A supplement may be sent while a tas
 
 Read-only is the default and only the current task's lead may receive explicit project-write permission. Permission to share the current original message differs from permission to carry out work. Earlier private chats are not automatically copied to collaborators. Model-authored handoffs can still quote source material, and project files can be readable by multiple authorized processes. The design reduces accidental sharing; it is not a comprehensive DLP system.
 
-真实确定耗尽额度后，保留任务且不派发。恢复时需要新的正额度证据和用户手动继续，预计重置时间只是信息。未核实额度在符合条件时允许本人确认风险后的单次重试，不把手动确认变成已验证的官方余额。已知 API 与未知计费状态不是免费额度。定焦不是账单系统，不改变全局模型客户端配置，也不能保证某个第三方工具完全不收费。
+真实确定耗尽额度后，保留任务且不派发。恢复时需要新的正额度证据和用户手动继续，预计重置时间只是信息。未核实额度在符合条件时允许本人确认风险后的单次重试，不把手动确认变成已验证的官方余额。已知 API 与未知计费状态不是免费额度。最新本机修复构建将短效额度证据绑定到可观察账号、CLI及计费路线，项目配置或环境不一致则要求重新核对，不静默回退。元信息不代表服务商账号认证；未核实计费仅按本轮确认。定焦不改变全局配置，也不能保证第三方完全不收费。
 
-A genuinely exhausted allowance preserves the task without dispatching inference. Resuming requires fresh positive allowance evidence and a manual action; the reset estimate is only information. Where eligible, the user may acknowledge risk for a single manual attempt with unverified allowance, but that does not make an official balance verified. Known API and unknown billing states are not free allowance. Focisive is not a billing system, does not switch global client settings, and cannot guarantee that third-party tool use is charge-free.
+A genuinely exhausted allowance preserves the task without dispatching inference. Resuming requires fresh positive allowance evidence and a manual action; the reset estimate is only information. Where eligible, the user may acknowledge risk for a single manual attempt with unverified allowance, but that does not make an official balance verified. Known API and unknown billing states are not free allowance. The local fix binds short-lived quota evidence to observable account metadata, executable and route; inconsistent project settings or environment require a new check, not silent fallback. Metadata is not provider identity attestation; unknown billing is acknowledged per round. Focisive does not switch global settings or guarantee charge-free third-party use.
 
-已知其他客户端入口、部分敏感目录和应用历史受到系统限制（非 Codex 路径）；Codex 保留其原生沙盒。不是一般网络防火墙、任意外部读隔离或完整进程白名单。停止任务会尽力终止实际运行，不能回滚已经写入的文件。请在非敏感、范围明确的项目先验证行为。
+已知其他客户端入口、部分敏感目录和应用历史受到系统限制（非 Codex 路径）；Codex 保留其原生沙盒。不是一般网络防火墙、任意外部读隔离或完整进程白名单。停止任务会尽力终止实际运行，不能回滚已经写入的文件。当前本机修复对结果不确定的写任务设有明确复核门控，同厂商一次一条调用，写任务对同项目持有整轮租约。请在非敏感、范围明确的项目先验证行为。
 
-Known foreign CLI entry points, selected sensitive directories and application history receive OS restrictions for non-Codex launches; Codex keeps its own sandbox. This is not a general network firewall, comprehensive external read isolation or a process allowlist. Stopping attempts to terminate actual execution but cannot roll back writes. Verify behavior first in a non-sensitive, scoped project.
+Known foreign CLI entry points, selected sensitive directories and application history receive OS restrictions for non-Codex launches; Codex keeps its own sandbox. This is not a general network firewall, comprehensive external read isolation or a process allowlist. Stopping attempts to terminate actual execution but cannot roll back writes. The local fix requires explicit review before retrying uncertain writes, serializes calls per provider and retains a round-scoped project write lease. Verify behavior first in a non-sensitive, scoped project.
 
 ## 5. 开源借鉴与可核验出处 / Inspiration and reproducible references
 
@@ -158,13 +158,13 @@ Never publish raw logs, runtime data, keys, account information or private conte
 
 ## 7. 下一步用真实任务验证 / Next steps: validate with real tasks
 
-下列验收针对 0.1.2 既有真实记录及后续版本，不因 0.1.3 清理补丁而自动升级结论。
+本次未推送的修复构建已独立通过真实 Codex 单次正向、Agy 与 Codex 两条独立任务并行及只取消 Codex；真实调用、退出和本地持久化链路均检查。先前原任务恢复、Agy→Codex→Agy 为历史记录，不算当前源码复验。详见 [验真指南](GUIDE.md)。
 
-The checks below build on actual 0.1.2 evidence and future releases; the 0.1.3 cleanup patch does not automatically change those conclusions.
+The unpublished local fix independently passed one real Codex call and concurrent independent Agy and Codex tasks, stopping Codex only. Real process events and local persistence were checked. Earlier same-task refill recovery and Agy→Codex→Agy are historical, not current-source revalidation. See [verification guide](GUIDE.md).
 
-优先用不同 CLI 真实账号验证：额度耗尽后的同原任务正余额恢复、一条真实跨厂商协作闭环、同任务真实原生续接、并发和取消、各客户端版本兼容及干净 Mac 的源码构建。不要拿编译成功、纯测试、模型界面选项或先前版本日志替代这些证据。
+下一步优先：四家尚未获得可信余额和真实推理结果的适配；重验当前源码额度耗尽后原任务恢复、真实跨厂商依赖链和原生续接；本版真实多厂商写入、版本兼容及干净 Mac 构建。不拿旧日志、编译、纯测试或界面选项替代证据。
 
-Priorities are real-account recovery of the same quota-paused task, an actual cross-provider collaboration round trip, actual native continuation, concurrency and cancellation across the recognized clients, CLI version compatibility, and a clean-Mac source build. Compilation, deterministic tests, model selector options and prior-release logs are not substitutes.
+Priorities are the four adapters still blocked without trusted allowance or real inference, current-source revalidation of exhausted-task recovery and the dependent native continuation chain, multi-provider live writes, CLI compatibility and a clean-Mac build. Earlier logs, compilation, deterministic tests or selectable settings are not substitutes.
 
 然后选择真实的日常项目，分别用直接 CLI 与定焦执行，比较能否做完、需要人工介入的次数、切换窗口次数、耗时和实际费用。凭这些结果判断它是否有价值。未来的云端 Hermes/OpenClaw、更多平台和更复杂的工作流不在当前验证范围。
 

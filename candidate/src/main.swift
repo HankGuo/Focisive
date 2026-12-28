@@ -320,7 +320,9 @@ final class Desk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMes
                         }
                     }
                     guard flushHistoryForRun(id) else{return}
-                    runner.run(id,agent,prompt,folder,image:image,readOnly:readOnly,minutes:m["minutes"] as? Int ?? 5,model:model,effort:effort,privateRoot:root,continuity:continuity,expectResume:expectResume)
+                    let explicitBilling=m["billingConsent"] as? NSNumber
+                    let billingConsent=explicitBilling.map{CFGetTypeID($0)==CFBooleanGetTypeID() && $0.boolValue} ?? false
+                    runner.run(id,agent,prompt,folder,image:image,readOnly:readOnly,minutes:m["minutes"] as? Int ?? 5,model:model,effort:effort,privateRoot:root,continuity:continuity,expectResume:expectResume,billingToken:m["billingToken"] as? String ?? "",billingConsent:billingConsent)
             } catch {runner.onResult(id,false,"项目目录不可用，请检查原位置。没有改用其他文件夹。",["started":false])}
         case "inspect":
             do {

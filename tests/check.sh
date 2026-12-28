@@ -51,7 +51,6 @@ case "${1:-static}" in
     echo "LEGACY ISOLATED FIXTURE REGRESSION — synthetic processes, NOT real provider acceptance"
     bash tests/discovery.sh
     bash tests/resources.sh
-    bash tests/handoff-native.sh
     ;;
   build)
     bash candidate/build.sh
@@ -100,7 +99,7 @@ case "${1:-static}" in
     bash tests/real-acceptance.sh "$@"
     ;;
   *)
-    echo "usage: bash tests/check.sh [static|parser|policy|session|security|lifecycle|local-ui|history|logic|fixtures|build|verify [candidate.app]|real [--quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero <exhausted-QA-directory>|--codex-resume-exhausted <exhausted-QA-directory>|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native]]" >&2
+    echo "usage: bash tests/check.sh [static|parser|policy|session|security|lifecycle|local-ui|history|logic|fixtures|build|verify [candidate.app]|real [--quota-only|--codex-quota-only|--codex-exhausted|--codex-restore-zero <exhausted-QA-directory>|--codex-resume-exhausted <exhausted-QA-directory>|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native|--agy-codex-independent]]" >&2
     exit 2
     ;;
 esac

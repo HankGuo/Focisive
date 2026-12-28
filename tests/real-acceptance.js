@@ -12,7 +12,7 @@
  const failClass=row=>row?.reason||(/额度|限流|quota|429/i.test(row?.body||'')?'quota':/信任|trust/i.test(row?.body||'')?'trust':/权限|permission|sandbox|operation not permitted/i.test(row?.body||'')?'permission':/登录|auth|401/i.test(row?.body||'')?'auth':'cli_error');
  function hasFreshIncludedQuota(id){
    const q=quotas.get(id);
-   if(!q||q.error||expired(q)||!Number.isFinite(q.at)||q.at>Date.now()||Date.now()-q.at>5*60000||!Array.isArray(q.rows)||!q.rows.length)return false;
+   if(!q||q.error||typeof q.binding!=='string'||!q.binding||expired(q)||!Number.isFinite(q.at)||q.at>Date.now()||Date.now()-q.at>5*60000||!Array.isArray(q.rows)||!q.rows.length)return false;
    const rows=id==='agy'?q.rows.filter(x=>/gemini/i.test(x.group||'')):q.rows;
    const short=rows.some(x=>x.name==='5 小时'||x.name==='当前窗口'||(id==='kimi'&&x.name==='每周'));
    return short&&rows.every(r=>Number.isFinite(r.left)&&r.left>0);
@@ -118,6 +118,49 @@
    assert('exact one genuine remote reply (no repeated inference)',results.length===1&&row?.state==='ok'&&row.body.trim()===sentinel);
    assert('result is visible in actual user-facing message DOM',document.querySelector('#messages')?.textContent.includes(sentinel));
    log('FINISH REAL_ACCEPTANCE one live provider call only',true);
+ }
+ async function independent(){
+   if(!gate(['agy','codex']))return;
+   assert('independent QA starts on real Agy lead',current()?.lead==='agy');
+   profileViaUI('agy');profileViaUI('codex');
+   const chatA=current(),input=document.querySelector('#box');
+   const users=chat=>chat.rows.filter(r=>r.kind==='user');
+   const reply=(chat,turn)=>chat.rows.find(r=>r.by===chat.lead&&r.turn===turn&&r.kind==='reply');
+   const submit=async(chat,code)=>{
+     input.value='只读。只回复这个校验码，不读写文件、不转派、不调用工具：'+code;
+     draft();
+     const round=buildRound(chat,input.value);
+     assert('independent '+chat.lead+' route is explicit and read-only',!round.writable&&!round.targets.length&&!round.allowed.length&&!document.querySelector('#go').disabled);
+     document.querySelector('#go').click();
+     assert('independent '+chat.lead+' task issued',await until(()=>users(chat).length===1,8000));
+     return users(chat)[0]
+   };
+   const first=await submit(chatA,'FQINDEPENDENT_AGY_OK');
+   const button=document.querySelector('[data-do=contact][data-id="codex"]');
+   assert('actual Codex contact is selectable during Agy task',!!button&&!button.disabled);
+   button.click();
+   const chatB=current();
+   assert('real two leads have separate chats in the same isolated project',chatB!==chatA&&chatB?.lead==='codex'&&chatA.project===chatB.project);
+   const second=await submit(chatB,'FQINDEPENDENT_CODEX_OK');
+   assert('independent tasks have two different turns',first.turn!==second.turn);
+   await wait(700);
+   let cancelAttempted=false;
+   if(runs.has(second.turn)){
+     const stop=document.querySelector('[data-do=halt][data-id="'+chatB.id+'|'+second.turn+'"]');
+     assert('independent Codex task has a distinct stop control',!!stop&&!stop.disabled);
+     stop.click();cancelAttempted=true;
+   }
+   if(!(await until(()=>!runs.size&&!active.size&&!pending.size,85000))){
+     stopActive(chatA);stopActive(chatB);log('FAIL independent actual task drain timeout; no automatic retry',true);return
+   }
+   const a=reply(chatA,first.turn),b=reply(chatB,second.turn);
+   assert('independent Agy completed unaffected by Codex cancellation',a?.state==='ok'&&a.body.trim()==='FQINDEPENDENT_AGY_OK');
+   assert('independent Codex reached a terminal state',b?.state==='stopped'||b?.state==='ok'&&b.body.trim()==='FQINDEPENDENT_CODEX_OK');
+   assert('independent Codex result visible in its actual UI',!!document.querySelector('#messages [data-row="'+b.id+'"]'));
+   document.querySelector('[data-do=contact][data-id="agy"]').click();
+   assert('independent original Agy result still visible',current()===chatA&&document.querySelector('#messages')?.textContent.includes('FQINDEPENDENT_AGY_OK'));
+   log('INDEPENDENT_RESULT '+JSON.stringify({agy:a.state,codex:b.state,cancelAttempted}));
+   log('FINISH REAL_ACCEPTANCE two independent real calls; shell verifies process overlap/cancel and persistence',true)
  }
  async function agyFiles(){
    if(!gate(['agy']))return;
@@ -274,7 +317,8 @@
      log('FINISH REAL_ACCEPTANCE quota queries only; no model inference',true);return
    }
    const isDual=['--codex-agy','--agy-codex-native'].includes(realAcceptanceSpec.mode);
-   const queried=isDual?['codex','agy']:[realAcceptanceSpec.lead];
+   const isIndependent=realAcceptanceSpec.mode==='--agy-codex-independent';
+   const queried=isDual||isIndependent?['codex','agy']:[realAcceptanceSpec.lead];
    // Only read quota for providers authorized by the acceptance mode.
    for(const id of queried){
      document.querySelector('.usageLine[data-id="'+id+'"]').click();
@@ -282,7 +326,7 @@
      log('QUOTA '+JSON.stringify(summarize(id)));
      document.querySelector('#sheet [data-do=close]').click();
    }
-   if(isDual)await dual();else if(realAcceptanceSpec.mode==='--agy-files')await agyFiles();else await single();
+   if(isDual)await dual();else if(isIndependent)await independent();else if(realAcceptanceSpec.mode==='--agy-files')await agyFiles();else await single();
  }
  run().catch(e=>log('FAIL '+String(e.message||e),true));
 })();

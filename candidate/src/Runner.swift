@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import CryptoKit
 
 let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser
@@ -143,6 +144,10 @@ struct Reply {
         if agent != "kimi" && (raw.hasPrefix("{") || raw.hasPrefix("[{")) {
             return Reply(body:"无法解析 CLI 结果，请先检查进度再重试。",failed:true)
         }
+        guard agent=="kimi" else {return Reply(body:"未收到结构化 CLI 最终回复；请先在原 CLI 核对登录、版本和已执行操作。",failed:true)}
+        if raw.range(of:#"(?im)^\s*(?:error\s*[:：]|please (?:sign|log) in\b|not logged in\b|authentication failed\b|usage:\s*kimi\b|trust this (?:folder|project)\b)"#,options:.regularExpression) != nil {
+            return Reply(body:"CLI 未确认返回模型回复，请核对登录或信任状态。",failed:true)
+        }
         reply.body=raw
         return reply
     }
@@ -172,6 +177,72 @@ func isolatedEnvironment(_ source:[String:String],agent:String,paths:String,temp
     e["NO_COLOR"]="1";e["TERM"]="dumb";e["LANG"]="en_US.UTF-8"
     e["SHELL"]="/bin/zsh"
     return e
+}
+
+// Native billing confirmation is scoped to the actual executable, process
+// environment and observable account/configuration metadata. The opaque proof
+// remains in memory; never expose credentials, file contents or hashes to UI.
+enum BillingRouteBoundary {
+    static func hasExplicitRoute(_ env:[String:String],_ agent:String)->Bool {
+        let known:Set<String> = ["OPENAI_API_KEY","CODEX_API_KEY","OPENAI_BASE_URL","CODEX_HOME","GEMINI_API_KEY","GOOGLE_API_KEY","GOOGLE_APPLICATION_CREDENTIALS","GOOGLE_CLOUD_PROJECT","AGY_API_KEY","ANTIGRAVITY_API_KEY","KIMI_API_KEY","MOONSHOT_API_KEY","MINIMAX_API_KEY","MCODE_API_KEY","ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","ANTHROPIC_BASE_URL","CODEBUDDY_API_KEY","TENCENTCLOUD_SECRET_ID","TENCENTCLOUD_SECRET_KEY"]
+        return env.contains { key,value in
+            guard !value.isEmpty else{return false}
+            return known.contains(key) || ["_API_KEY","_AUTH_TOKEN","_BASE_URL","_API_URL","_ENDPOINT","_SECRET_KEY"].contains(where:{key.hasSuffix($0)})
+        }
+    }
+    // Quota checks run outside the selected project. A project-specific
+    // provider configuration is not evidence that that exact route is included.
+    static func hasProjectRouteConfig(_ agent:String,folder:URL,providerHome:URL=home)->Bool {
+        let files:[String:[String]]=[
+            "codex":[".codex/config.toml"],
+            "agy":[".gemini/settings.json",".gemini/antigravity-cli/settings.json",".agents/settings.json"],
+            "kimi":[".kimi-code/config.toml",".kimi/config.toml"],
+            "mcode":[".minimax/config.yaml"],
+            "claude":[".claude/settings.json",".claude/settings.local.json"],
+            "codebuddy":[".codebuddy/settings.json"]
+        ]
+        guard let names=files[agent] else{return true}
+        let personal=providerHome.resolvingSymlinksInPath().path
+        var dir=folder.resolvingSymlinksInPath().standardizedFileURL
+        for _ in 0..<64 {
+            if dir.path==personal || dir.path=="/" {return false}
+            if names.contains(where:{ name in
+                var st=stat()
+                return lstat(dir.appendingPathComponent(name).path,&st)==0
+            }){return true}
+            let parent=dir.deletingLastPathComponent()
+            if parent.path==dir.path{return false}
+            dir=parent
+        }
+        return true
+    }
+    static func stamp(_ agent:String,exe:URL,environment:[String:String],providerHome:URL=home)->Data? {
+        let names:[String:[String]]=[
+            "codex":[".codex/auth.json",".codex/config.toml"],
+            "agy":[".gemini/oauth_creds.json",".gemini/settings.json",".gemini/antigravity-cli/settings.json",".gemini/antigravity-cli/auth.json",".config/gcloud/application_default_credentials.json","Library/Keychains/login.keychain-db"],
+            "kimi":[".kimi-code/config.toml",".kimi-code/auth.json",".kimi-code/credentials.json"],
+            "mcode":[".minimax/config.yaml",".minimax/auth.json",".minimax/credentials.json"],
+            "claude":[".claude/settings.json",".claude/.credentials.json",".claude.json","Library/Keychains/login.keychain-db"],
+            "codebuddy":[".codebuddy/settings.json",".codebuddy/auth.json"]
+        ]
+        guard let files=names[agent] else{return nil}
+        let paths=[exe.path]+files.map{providerHome.appendingPathComponent($0).path}
+        let stamps=paths.map { raw -> String? in
+            let path=URL(fileURLWithPath:raw).resolvingSymlinksInPath().path
+            var st=stat()
+            if lstat(path,&st) != 0 {return errno==ENOENT || errno==ENOTDIR ? "missing:"+path:nil}
+            return [path,String(st.st_dev),String(st.st_ino),String(st.st_size),String(st.st_mtimespec.tv_sec),String(st.st_mtimespec.tv_nsec),String(st.st_ctimespec.tv_sec),String(st.st_ctimespec.tv_nsec)].joined(separator:"|")
+        }
+        guard stamps.allSatisfy({$0 != nil}) else{return nil}
+        let stable=environment.filter{$0.key != "TMPDIR" && !$0.key.hasPrefix("FOCISIVE_") && $0.key != "CODEX_SQLITE_HOME"}
+        guard let encoded=try? JSONSerialization.data(withJSONObject:["paths":stamps.compactMap{$0},"env":stable],options:[.sortedKeys]) else{return nil}
+        return Data(SHA256.hash(data:encoded))
+    }
+}
+private struct BillingRouteProof {
+    let token:String
+    let stamp:Data
+    let expires:TimeInterval
 }
 
 // A process may refresh its own cache/runtime metadata, but not write to
@@ -353,6 +424,7 @@ final class Runner {
     // Native ID leases are opt-in and remain private/in-memory. Nothing here
     // enables Codex persistence or forwards a provider conversation ID to JS.
     private let sessions=ProviderSessionRegistry()
+    private var billingProofs=[String:BillingRouteProof]()
 
     private func progress(_ key:String,_ phase:String) {
         guard key != "!quota" else{return}
@@ -424,7 +496,7 @@ final class Runner {
         recorded.signal()
     }
     #endif
-    func run(_ key:String,_ agent:String,_ prompt:String,_ folder:URL,image:URL?=nil,readOnly:Bool=true,minutes:Int=5,model:String="",effort:String="",privateRoot:URL=support,continuity:ProviderSessionScope?=nil,expectResume:Bool=false){
+    func run(_ key:String,_ agent:String,_ prompt:String,_ folder:URL,image:URL?=nil,readOnly:Bool=true,minutes:Int=5,model:String="",effort:String="",privateRoot:URL=support,continuity:ProviderSessionScope?=nil,expectResume:Bool=false,billingToken:String="",billingConsent:Bool=false){
         let duration=([5,30,60].contains(minutes) ? minutes : 5)*60
         let limit="\(duration-10)s"
         func reject(_ message:String){onResult(key,false,message,["started":false])}
@@ -438,6 +510,24 @@ final class Runner {
         }
         guard let tools=tools, var exe=tools.entries[agent],fm.isExecutableFile(atPath:exe.path) else {
             reject("未找到可执行的 "+agent+"。请在终端确认后重新检测成员。");return
+        }
+        // The UI may explicitly authorize an unverified/metered call; otherwise
+        // the latest native quota proof MUST match the process inputs now.
+        // Recheck original env before any process start, not merely on UI refresh.
+        let originalEnv=ProcessInfo.processInfo.environment
+        if agent=="codex",let custom=originalEnv["CODEX_HOME"],!custom.isEmpty,URL(fileURLWithPath:custom).standardizedFileURL.path != home.appendingPathComponent(".codex").path {
+            reject("检测到自定义 CODEX_HOME。定焦尚未核实该独立账号路径，不会静默改用默认账号。");return
+        }
+        let routeEnv=isolatedEnvironment(originalEnv,agent:agent,paths:tools.environmentPath(agent),temp:URL(fileURLWithPath:"/tmp"))
+        if !billingConsent {
+            guard !BillingRouteBoundary.hasExplicitRoute(routeEnv,agent), !BillingRouteBoundary.hasProjectRouteConfig(agent,folder:folder),
+                  let proof=billingProofs[agent],proof.token==billingToken,
+                  proof.expires>ProcessInfo.processInfo.systemUptime,
+                  BillingRouteBoundary.stamp(agent,exe:exe,environment:routeEnv)==proof.stamp else {
+                billingProofs.removeValue(forKey:agent)
+                onResult(key,false,"实际账号、计费路径或额度核对已变化/无法确认。本次未启动；请刷新额度或重新明确授权可能费用。",["started":false,"reason":"billing"])
+                return
+            }
         }
         var args=[String]()
         let options=(model.isEmpty ? []:["--model",model])+(effort.isEmpty ? []:["--effort",effort])
@@ -606,6 +696,10 @@ extension Runner {
         let key="!quota"
         guard !closing,jobs[key]==nil,jobs.count<6 else{reply(["error":"busy"]);return}
         guard agentIDs.contains(agent),agent != "codebuddy" else{reply(["error":"unsupported"]);return}
+        billingProofs.removeValue(forKey:agent)
+        if agent=="codex",let custom=ProcessInfo.processInfo.environment["CODEX_HOME"],!custom.isEmpty,URL(fileURLWithPath:custom).standardizedFileURL.path != home.appendingPathComponent(".codex").path {
+            reply(["error":"config"]);return
+        }
         guard let tools=tools, let exe=tools.entries[agent],let script=Bundle.main.url(forResource:"quota",withExtension:"py"),
               fm.isExecutableFile(atPath:"/usr/bin/python3") else{reply(["error":"missing"]);return}
         let isolation:LaunchIsolation
@@ -619,6 +713,12 @@ extension Runner {
         job.executableURL=URL(fileURLWithPath:"/usr/bin/sandbox-exec")
         job.arguments=isolation.arguments+["/usr/bin/python3"]+args
         var quotaEnvironment=isolatedEnvironment(ProcessInfo.processInfo.environment,agent:agent,paths:tools.environmentPath(agent),temp:isolation.temp)
+        // A quota display reached through a different API/account route cannot
+        // authorize an included-allowance task. Unknown/manual remains explicit.
+        guard !BillingRouteBoundary.hasExplicitRoute(quotaEnvironment,agent),
+              let initialRoute=BillingRouteBoundary.stamp(agent,exe:exe,environment:quotaEnvironment) else {
+            isolation.cleanup();reply(["error":"config"]);return
+        }
         if let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String {
             quotaEnvironment["FOCISIVE_APP_VERSION"]=version
         }
@@ -651,7 +751,18 @@ extension Runner {
             isolation.cleanup()
             let result=(try? JSONSerialization.jsonObject(with:data)) as? Fields ?? ["error":"unknown"]
             DispatchQueue.main.async {
-                self?.completeQuota(p,result:result,reply:reply)
+                guard let s=self else{return}
+                var report=result
+                if report["error"]==nil,let rows=report["rows"] as? [Fields],!rows.isEmpty,
+                   BillingRouteBoundary.stamp(agent,exe:exe,environment:quotaEnvironment)==initialRoute,
+                   s.cancelling[key]==nil {
+                    let token=UUID().uuidString
+                    s.billingProofs[agent]=BillingRouteProof(token:token,stamp:initialRoute,expires:ProcessInfo.processInfo.systemUptime+300)
+                    report["binding"]=token
+                } else if report["error"]==nil {
+                    report=["error":"config"]
+                }
+                s.completeQuota(p,result:report,reply:reply)
             }
         }
         do {

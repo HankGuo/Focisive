@@ -679,11 +679,11 @@ function settings(){
  <small id="pathError" role="alert" class="warn"></small>
  <label for="notes">共享说明 <span>选填 · 最多 1,600 字</span></label>
  <textarea id="notes" maxlength="1600" rows="4" placeholder="比如，本周只做 Mac 版。先读 TASK.md，所有结论注明依据。"></textarea>
- <small>该项目内仅本轮参与的伙伴收到共享说明。发起协作后，本轮消息、文字附件摘录、参与伙伴的工作结果可能交给其他获授权的模型服务。此前一对一私聊不用于新的协作任务。</small>
+ <small>该项目内仅本轮参与的伙伴收到共享说明。发起协作后，本轮消息、文字附件摘录、参与伙伴的工作结果可能交给其他获授权的模型服务；历史不会直接附上，但模型可能在其生成的分工或回复里复述敏感内容。权限不是自动脱敏，请勿输入不愿发送至厂商或可被其读取的资料。</small>
  <div class="field"><label for="policy">缺少回复时</label><select id="policy"><option value="wait">等齐再汇总</option><option value="draft">先出阶段汇总</option></select></div>
  <div class="field"><label for="limit">同时运行的命令上限</label><select id="limit"><option value="3">3 个</option><option value="4">4 个</option><option value="6">6 个</option></select></div>
  <div class="field"><label for="minutes">单次调用时限</label><select id="minutes"><option value="5">5 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select></div>
- <small>默认项目只读，只有当条消息的主控可显式获准写入；协作者保持项目只读。写入与同目录操作错开，停止不会撤回文件修改。Codex 使用原生沙箱（项目外读取、临时目录依其规则）；其他客户端限制项目写入、已知其它 CLI 入口与凭证目录，但仍可使用自身运行目录及临时空间，普通外部读取和网络仍可能可用。不是企业级数据隔离。</small></div>`,btn('close','取消')+btn('apply','保存设置','','primary'))
+ <small>默认项目只读，只有当条消息的主控可显式获准写入；协作者保持项目只读。同项目写任务独占至本轮结束，同厂商调用排队；停止不会撤回文件修改。Codex 使用原生沙箱（项目外读取、临时目录依其规则）；其他客户端限制项目写入、已知其它 CLI 入口与凭证目录，但仍可使用自身运行目录及临时空间，普通外部读取和网络仍可能可用。不是企业级数据隔离。</small></div>`,btn('close','取消')+btn('apply','保存设置','','primary'))
  $('#limit').value=String(parallelLimit())
  $('#minutes').value=String(db.minutes||5);$('#policy').value=db.policy||'wait'
  $('#directory').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('[data-do=checkPath]').click()}}
@@ -739,7 +739,7 @@ function billingApprovalPanel(c,requirements,request){
  const shown=approvalsOf(requirements)
  apiBillingPrompt={chat:c.id,text:box.value,shown,...request}
  const providers=shown.map(x=>`<li>${avatar(x.agent)}<b>${safe(nameOf(x.agent))}</b><span>${x.mode==='unknown'?'计费未核实':'API 计费'}</span></li>`).join('')
- show('确认本轮计费',`<div class="policyDialog"><p>以下成员没有已确认的可用套餐额度。本轮可能产生费用（包括协作及续接）。</p><ul class="apiBillingList">${providers}</ul><label class="policyCheck"><input type="checkbox" id="apiBillingAgree"><span>我已核对所列账号及计费方式，同意本轮可能产生的费用。</span></label><small>API 按轮确认；未核实计费的确认只在本次应用会话记住同模型、同观测，刷新、换模型或重启需重新确认。不会主动切换计费方式，也不代表账号已验真。</small></div>`,btn('close','取消')+btn('apiBillingConfirm','确认本轮潜在费用','','primary'))
+ show('确认本轮计费',`<div class="policyDialog"><p>以下成员没有已确认的可用套餐额度。本轮可能产生费用（包括协作及续接）。</p><ul class="apiBillingList">${providers}</ul><label class="policyCheck"><input type="checkbox" id="apiBillingAgree"><span>我已核对所列账号及计费方式，同意本轮可能产生的费用。</span></label><small>API 按轮确认；未核实计费的确认仅限本轮；换任务、刷新或换模型须重新确认。不会主动切换计费方式，也不代表账号已验真。</small></div>`,btn('close','取消')+btn('apiBillingConfirm','确认本轮潜在费用','','primary'))
  const ask=$('#apiBillingAgree'),confirm=$('[data-do=apiBillingConfirm]');confirm.disabled=true;ask.onchange=()=>{confirm.disabled=!ask.checked}
 }
 function mergeBillingApprovals(prior,shown){return [...new Map([...(Array.isArray(prior)?prior:[]),...shown].map(x=>[x.agent,x])).values()]}
@@ -755,11 +755,18 @@ function submitBox(){
  }
  submit(input)
 }
-function retryWithBilling(c,row,replacement=null,latest=false,portableOnly=false){
+let uncertainWriteReview=null
+function retryWithBilling(c,row,replacement=null,latest=false,portableOnly=false,writeReviewed=false){
+ if(row&&writeRetryNeedsReview(c,row)&&!writeReviewed){
+   uncertainWriteReview={chat:c.id,row:row.id,replacement,latest,portableOnly}
+   show('上次写入结果未确认','<p>命令可能已经改过文件或产生外部影响。请先核对已有产物或打开项目，确认再次执行不会覆盖、重复修改。</p><label class="policyCheck"><input type="checkbox" id="writeReviewChecked"><span>已核对实际产物，明确同意重新执行本步骤。</span></label>',btn('inspect','查看项目改动')+btn('close','取消')+btn('confirmWriteRetry','确认重试',row.id,'primary'))
+   const confirm=$('[data-do=confirmWriteRetry]'),ack=$('#writeReviewChecked');confirm.disabled=true;ack.onchange=()=>confirm.disabled=!ack.checked
+   return
+ }
  if(!row||isDraining(row.turn)||runs.has(row.turn)){toast('请先等旧进程退出。');return}
  const needs=typeof apiRetryRequirements==='function'?apiRetryRequirements(c,row,replacement,latest):[]
- if(needs.length){billingApprovalPanel(c,needs,{kind:'retry',rowId:row.id,replacement,latest,portableOnly});return}
- retry(row.id,replacement,latest,false,[],portableOnly)
+ if(needs.length){billingApprovalPanel(c,needs,{kind:'retry',rowId:row.id,replacement,latest,portableOnly,writeReviewed});return}
+ retry(row.id,replacement,latest,false,[],portableOnly,writeReviewed)
 }
 function confirmBilling(c){
  const p=apiBillingPrompt
@@ -773,16 +780,17 @@ function confirmBilling(c){
  }
  const row=c.rows.find(x=>x.id===p.rowId),needs=row?apiRetryRequirements(c,row,p.replacement,p.latest):[]
  if(!row||isDraining(row.turn)||runs.has(row.turn)||JSON.stringify(approvalsOf(needs))!==JSON.stringify(p.shown)){sheet.close();apiBillingPrompt=null;toast('任务或计费状态已变化，未发出请求；请重新检查。');return}
- if(typeof rememberSessionBillingChecks==='function')rememberSessionBillingChecks(p.shown);sheet.close();apiBillingPrompt=null;retry(row.id,p.replacement,p.latest,false,p.shown,!!p.portableOnly)
+ if(typeof rememberSessionBillingChecks==='function')rememberSessionBillingChecks(p.shown);sheet.close();apiBillingPrompt=null;retry(row.id,p.replacement,p.latest,false,p.shown,!!p.portableOnly,p.writeReviewed===true)
 }
 function manualQuotaPanel(c,row){
  const eligible=row&&manualQuotaEligibility(c,row,false)
  if(!eligible?.allowed||isDraining(row.turn)||runs.has(row.turn)){toast('当前不能人工恢复；请刷新额度并核对任务状态。');return}
  const api=eligible.mode==='api'
- manualQuotaPrompt={chat:c.id,row:row.id,agent:eligible.agent,mode:eligible.mode,epoch:typeof knownApiBilling==='function'?knownApiBilling(eligible.agent)?.epoch:null}
- show('人工核对后恢复',`<div class="policyDialog"><p><b>${safe(nameOf(eligible.agent))}</b> 的额度查询未取得可验证余额，且没有明确冻结的 0% 窗口。只有本人到该厂商官方账户/CLI 确认后才能继续。</p><small>${safe(eligible.message||'余额未知，尚未验真。')}</small><label class="policyCheck"><input type="checkbox" id="manualQuotaBalance"><span>我已在厂商官方渠道核对，当前账户或可用额度确实可用。</span></label><label class="policyCheck"><input type="checkbox" id="manualQuotaBilling"><span>${api?'我已核对该 CLI 使用 API 计费，明确同意本次可能产生 API 费用。':'我已核对该 CLI 当前账号和实际计费方式，确认愿意承担本次消耗，不会误用另付费 API。'}</span></label><small>仅按原任务设置重试这一步一次，不清除其他额度挂起，不把余额标为已验真，也不会自动重试或主动切换计费来源。实际 CLI 可能消耗额度或计费。${api?'这是 API 计费，不是已核验的套餐额度。':''}</small></div>`,btn('close','取消')+btn('manualQuotaConfirm','我已核对并同意本次手动重试',row.id,'primary'))
- const refresh=()=>{$('[data-do=manualQuotaConfirm]').disabled=!$('#manualQuotaBalance').checked||!$('#manualQuotaBilling').checked}
- $('#manualQuotaBalance').onchange=refresh;$('#manualQuotaBilling').onchange=refresh;refresh()
+ const needsWriteReview=writeRetryNeedsReview(c,row)
+ manualQuotaPrompt={chat:c.id,row:row.id,agent:eligible.agent,mode:eligible.mode,epoch:typeof knownApiBilling==='function'?knownApiBilling(eligible.agent)?.epoch:null,needsWriteReview}
+ show('人工核对后恢复',`<div class="policyDialog"><p><b>${safe(nameOf(eligible.agent))}</b> 的额度查询未取得可验证余额，且没有明确冻结的 0% 窗口。只有本人到该厂商官方账户/CLI 确认后才能继续。</p><small>${safe(eligible.message||'余额未知，尚未验真。')}</small><label class="policyCheck"><input type="checkbox" id="manualQuotaBalance"><span>我已在厂商官方渠道核对，当前账户或可用额度确实可用。</span></label><label class="policyCheck"><input type="checkbox" id="manualQuotaBilling"><span>${api?'我已核对该 CLI 使用 API 计费，明确同意本次可能产生 API 费用。':'我已核对该 CLI 当前账号和实际计费方式，确认愿意承担本次消耗，不会误用另付费 API。'}</span></label>${needsWriteReview?'<label class="policyCheck"><input type="checkbox" id="manualWriteReviewed"><span>已核对已有产物并同意重新执行写任务。</span></label>':''}<small>仅按原任务设置重试这一步一次，不清除其他额度挂起，不把余额标为已验真，也不会自动重试或主动切换计费来源。实际 CLI 可能消耗额度或计费。${api?'这是 API 计费，不是已核验的套餐额度。':''}</small></div>`,btn('close','取消')+btn('manualQuotaConfirm','我已核对并同意本次手动重试',row.id,'primary'))
+ const refresh=()=>{$('[data-do=manualQuotaConfirm]').disabled=!$('#manualQuotaBalance').checked||!$('#manualQuotaBilling').checked||(needsWriteReview&&!$('#manualWriteReviewed')?.checked)}
+ $('#manualQuotaBalance').onchange=refresh;$('#manualQuotaBilling').onchange=refresh;if(needsWriteReview)$('#manualWriteReviewed').onchange=refresh;refresh()
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-do]');if(!b||b.disabled||!loaded)return
@@ -862,12 +870,17 @@ document.addEventListener('click',e=>{
  case 'order':c.order=buildRound(c,box.value).serial?'parallel':'serial';delete c.apiConsent;save();updateBox();box.focus();break
  case 'archive':archiveTurn(id);break
  case 'interim':interim(id);break
+ case 'confirmWriteRetry':{
+   const p=uncertainWriteReview
+   if(!p||!row||p.chat!==c.id||p.row!==row.id||!$('#writeReviewChecked')?.checked||isDraining(row.turn)||runs.has(row.turn)){sheet.close();uncertainWriteReview=null;toast('写入核对或任务状态发生变化，未发出请求。');break}
+   sheet.close();uncertainWriteReview=null;retryWithBilling(c,row,p.replacement,p.latest,p.portableOnly,true);break
+ }
  case 'apiBillingConfirm':confirmBilling(c);break
  case 'manualQuota':manualQuotaPanel(c,row);break
  case 'manualQuotaConfirm':{
    const eligible=row&&manualQuotaEligibility(c,row,false),p=manualQuotaPrompt,epoch=eligible&&typeof knownApiBilling==='function'?knownApiBilling(eligible.agent)?.epoch:null
-   if(!row||!p||p.chat!==c.id||p.row!==row.id||!$('#manualQuotaBalance')?.checked||!$('#manualQuotaBilling')?.checked||!eligible?.allowed||p.agent!==eligible.agent||p.mode!==eligible.mode||p.epoch!==epoch){sheet.close();manualQuotaPrompt=null;toast('人工恢复或计费条件已变化，未发出任何请求。');break}
-   sheet.close();manualQuotaPrompt=null;retry(row.id,null,false,true);break
+   if(!row||!p||p.chat!==c.id||p.row!==row.id||!$('#manualQuotaBalance')?.checked||!$('#manualQuotaBilling')?.checked||!eligible?.allowed||p.agent!==eligible.agent||p.mode!==eligible.mode||p.epoch!==epoch||(writeRetryNeedsReview(c,row)&&!$('#manualWriteReviewed')?.checked)){sheet.close();manualQuotaPrompt=null;toast('人工恢复或计费条件已变化，未发出任何请求。');break}
+   const reviewed=$('#manualWriteReviewed')?.checked===true;sheet.close();manualQuotaPrompt=null;retry(row.id,null,false,true,[],false,reviewed);break
  }
  case 'portableRetry':
    if(row&&!isDraining(row.turn))show('原生会话未确认','<p>没有取得匹配的原生续接回执，不会自动重发。你可以改用便携上下文重新尝试本步骤。</p>'+(!row.readOnly?'<small>上次可能已经写入文件。请先查看已有改动；重试不会撤销旧操作。</small>':''),btn('close','取消')+(!row.readOnly?btn('inspect','查看项目改动'):'')+btn('confirmPortable','改用便携上下文重试',id,'primary'));break
@@ -877,9 +890,7 @@ document.addEventListener('click',e=>{
    if(!row||isDraining(row.turn)){toast('正在停止，请等实际进程退出后再试');break}
    if(retryProfileChanged(c,row)){
      show('重试 · '+nameOf(row.by),'<p>至少一位未完成的参与伙伴的模型或思考设置已变更。'+(row.readOnly?'':'上次可能已写入文件，停止不会撤销；请先核对已有产物。')+'</p><small>沿用原设置只重试必要的失败链路；选择新设置会更新未完成步骤的模型请求。不会修改全局配置。</small>',btn('resume','沿用原设置',id)+btn('latest','用新设置重试',id,'primary'))
-   }else if(row.reason==='quota'&&row.launched===false)retryWithBilling(c,row)
-   else if(!row.readOnly&&row.kind!=='help'&&row.kind!=='plan'&&row.kind!=='start')show('继续前核对进度','<p>主控上次可能已经写入部分文件。继续会重新发送这一步。请先核对已有产物。</p>',btn('inspect','查看项目改动')+btn('resume','继续这一步',id,'primary'))
-   else retryWithBilling(c,row)
+   }else retryWithBilling(c,row)
    break
  case 'latest':if(row&&!isDraining(row.turn)){sheet.close();retryWithBilling(c,row,null,true)}else toast('请等旧进程退出');break
  case 'resume':if(row&&!isDraining(row.turn)){sheet.close();retryWithBilling(c,row)}else toast('请等旧进程退出');break
