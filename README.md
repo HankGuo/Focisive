@@ -65,7 +65,7 @@ Choose a non-sensitive project and agent. Try a read-only task first, then enabl
 | Antigravity、Kimi、MiniMax、Claude、CodeBuddy 单次真实只读 / Five actual read-only calls | 5/5 严格通过 / Strict pass |
 | 五家之间 20 条有向协作 / 20 directed cross-provider delegations | 60 次实际启动并退出 0；20/20 内容、回执、持久化通过，其中严格输出格式 10/20，另外 10 条仅多一个空格 / 60 actual successful processes; 20/20 content, receipt and persistence; 10/20 exact formatting, 10 with one extra space |
 | Antigravity + MiniMax 独立并行、定向取消 / Independent overlap and targeted cancellation | 两个真实进程同时活动，只停止 MiniMax（退出15），Antigravity 精确返回并落盘 / Two actual overlapping processes; only MiniMax stopped (exit 15); Antigravity exact response persisted |
-| Codex | 本开发周期早一候选版实际额度错误挂起；eed49473未重复调用；此前正向、定向取消及恢复为历史证据 / Actual quota pause on an earlier 0.1.4 candidate; not rerun on eed49473; positive inference, targeted cancellation and refill recovery are earlier evidence |
+| Codex | eed49473 实际启动1次、退出1（额度错误），原任务在界面和磁盘正确挂起，无自动重试；正常回复及涉及 Codex 的10条有向协作未验证。此前正向、定向取消及恢复为历史证据 / One actual process on eed49473, exit 1 (quota error), original task correctly paused in the UI and on disk, no automatic retry; a successful reply and the ten Codex-directed chains remain unverified. Earlier positive inference, targeted cancellation and recovery are historical evidence |
 | 30 种有向策略测试 / 30 directed policy cases | 30/30 确定性测试，不是真实模型全矩阵 / Deterministic tests, not a full live model matrix |
 
 真实验收使用同源隔离测试包、现有 CLI 和账号，没有 Mock 或另付费 API 回退。Claude 使用明确选定的现有可用模型。结果不是所有机器、版本、模型的兼容保证；定焦不提供全面读隔离或账单保证。云端节点未接入。

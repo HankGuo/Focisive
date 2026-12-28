@@ -161,9 +161,9 @@ Never publish raw logs, runtime data, keys, account information or private conte
 
 ## 7. 下一步用真实任务验证 / Next steps: validate with real tasks
 
-0.1.4 eed49473… 的开发者 Mac 验收中五家真实单次严格通过，20/20实际有向协作内容、回执、持久化正确（60次进程成功退出）；10条严格格式通过，10条只有一处空格差异。Agy 与 MiniMax 真实独立并行，两者活动时定向停止 MiniMax，Agy 持续到成功并落盘。本开发周期早一候选版 Codex 实际额度错误挂起；eed49473未重复调用；早前 Codex 正常响应、定向取消、恢复及原生 Agy 续接不可冒充现行源码证据。详见 [验真指南](GUIDE.md)。
+0.1.4 eed49473… 的开发者 Mac 验收中五家真实单次严格通过，20/20实际有向协作内容、回执、持久化正确（60次进程成功退出）；10条严格格式通过，10条只有一处空格差异。Agy 与 MiniMax 真实独立并行，两者活动时定向停止 MiniMax，Agy 持续到成功并落盘。最终源 eed49473 单次 Codex 实际启动并因额度错误退出1，真实 UI 与落盘同轮次原任务均正确挂起，无自动重试或另付费 API 回退；当前正常回复和涉及 Codex 的10条有向协作未验。早前 Codex 正常响应、定向取消、恢复及原生 Agy 续接不可冒充现行源码证据。详见 [验真指南](GUIDE.md)。
 
-On 0.1.4 eed49473… five providers strictly passed actual single calls and 20/20 directed live chains passed content, receipt and persistence (60 successful process exits); 10 exact formatting passes and 10 one-space partials. Agy and MiniMax overlapped in two real independent tasks; MiniMax alone was stopped while Agy ran to completion and persisted. Codex hit actual quota and paused on an earlier 0.1.4 candidate; it was not rerun on eed49473. Earlier positive response, targeted cancellation, refill and Agy native continuity are not current evidence. See [verification guide](GUIDE.md).
+On 0.1.4 eed49473… five providers strictly passed actual single calls and 20/20 directed live chains passed content, receipt and persistence (60 successful process exits); 10 exact formatting passes and 10 one-space partials. Agy and MiniMax overlapped in two real independent tasks; MiniMax alone was stopped while Agy ran to completion and persisted. One actual Codex process on final source eed49473 started, then exited 1 with a quota error. The original same-turn task correctly paused in the real UI and on disk, with no automatic retry or separate metered API fallback. A current-source successful reply and the ten directed chains involving Codex remain unverified. Earlier positive response, targeted cancellation, refill and Agy native continuity are not current evidence. See [verification guide](GUIDE.md).
 
 下一步优先：当前源码 Codex 正常响应与相关10条有向路线、原任务恢复、原生续接；真实多厂商项目写入、版本兼容及干净 Mac 构建。不拿旧日志、编译、纯测试或界面选项替代证据。
 

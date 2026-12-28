@@ -47,7 +47,7 @@ https://github.com/HankGuo/Focisive
 
 这不是要取代各家的 IDE 或原生客户端，也不是做企业级工作流。现阶段只为 Apple Silicon Mac 和个人使用设计，先不做云端、Intel 和企业版本。
 
-0.1.4 仍是早期 beta。我的 Mac 实测五家 CLI 单次严格通过，五家之间20条真实有向协作内容、回执、持久化正确，其中10条逐字符格式通过、10条仅多一个空格。并且两个独立真实任务并行时，只停止 MiniMax，Antigravity 继续完成。Codex 在此次开发周期早一候选版实际额度耗尽，任务已保存并挂起；最终源尚未重测；此前正向、原任务恢复及原生续接是历史记录。计费跟随原厂，未知不代表免费；请先用非敏感工程试用。
+0.1.4 仍是早期 beta。我的 Mac 实测五家 CLI 单次严格通过，五家之间20条真实有向协作内容、回执、持久化正确，其中10条逐字符格式通过、10条仅多一个空格。并且两个独立真实任务并行时，只停止 MiniMax，Antigravity 继续完成。Codex 在最终源码单次真实调用因额度受限退出1，原任务已在界面和磁盘正确保存并挂起，没有自动重试；正常回复及涉及 Codex 的10条有向协作仍未验，此前正向、原任务恢复及原生续接是历史记录。计费跟随原厂，未知不代表免费；请先用非敏感工程试用。
 
 为什么叫定焦？是因为我更希望 AI 把事情推着走，而不是逼我把注意力切成六份。
 
@@ -86,7 +86,7 @@ Focisive uses the local CLIs you install and sign in to yourself. Your subscript
 
 It isn't meant to replace anyone's IDE or native client, and it isn't an enterprise workflow platform. It's currently designed for personal use on Apple Silicon Macs. Cloud agents, Intel and enterprise deployment are deferred.
 
-0.1.4 remains an early beta. On my Mac, five CLI single runs passed strictly. Twenty directed live collaboration chains carried content, receipts and persistence correctly; ten matched the exact format, ten differed by one space. Two independent live tasks also overlapped; MiniMax alone was cancelled while Antigravity completed. Codex hit its allowance limit and paused with its task preserved on an earlier 0.1.4 candidate; it was not rerun on the final source. Earlier successful inference, refill and native continuation are historical evidence. Billing follows each CLI; unknown does not mean free. Start with a non-sensitive project.
+0.1.4 remains an early beta. On my Mac, five CLI single runs passed strictly. Twenty directed live collaboration chains carried content, receipts and persistence correctly; ten matched the exact format, ten differed by one space. Two independent live tasks also overlapped; MiniMax alone was cancelled while Antigravity completed. One actual Codex call on the final source exited 1 with a quota error; the original task was correctly paused and preserved in the UI and on disk without automatic retry. A successful response and the ten directed chains involving Codex remain unverified; earlier successful inference, refill and native continuation are historical evidence. Billing follows each CLI; unknown does not mean free. Start with a non-sensitive project.
 
 I call it Focisive because I'd rather have my AI tools move the work forward than force me to split my attention six ways.
 
