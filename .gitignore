@@ -1,0 +1,35 @@
+# Never commit local execution state, logs, personal settings or builds.
+/build/
+/.work/
+/evidence/
+/dev-state/
+/assets/Focisive.iconset/
+*.app
+*.dmg
+*.pkg
+*.zip
+*.log
+*.profraw
+*.profdata
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+.env
+.env.*
+!.env.example
+**/聊天记录.json
+**/附件/
+**/对话文件/
+
+# Common local credential exports; keep sample configs explicitly sanitized.
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+.envrc
+
+# User-supplied local provider artwork; public source uses original neutral fallback.
+/candidate/local-provider-marks/

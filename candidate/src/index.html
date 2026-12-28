@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>定焦 · Focisive</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="provider-marks.css"></head>
+<body>
+<aside>
+ <div class="brand"><svg width="28" height="28" viewBox="0 0 40 40" id="brandMark" role="img" aria-label="Focisive"><rect x="2" y="2" width="36" height="36" rx="10" fill="#17384A"/><path d="M10.5 16V10.5H16M24 10.5H29.5V16M29.5 24V29.5H24M16 29.5H10.5V24" fill="none" stroke="#A3E9D7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M15 20L18.7 23.8L25.6 16" fill="none" stroke="#FFD68A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="brandWordmark"><strong>定焦</strong><small>Focisive</small></span><span class="space"></span><button class="tool" data-do="history" title="搜索历史记录　⌘ F" aria-label="搜索历史记录"><span data-i="search"></span></button></div>
+ <div class="overline">伙伴<span class="space"></span><button id="allQuota" hidden data-do="allQuota" title="逐个读取已添加伙伴的账号余量">刷新额度</button><button id="addPartner" data-do="add" aria-label="添加伙伴" title="添加伙伴"><span data-i="plus"></span>添加伙伴</button></div>
+ <nav id="contacts" aria-label="对话伙伴"></nav>
+ <div class="space"></div>
+ <section id="globalTasks" aria-label="全局任务" hidden><button id="ongoing" data-do="progress" title="查看全部任务"></button><div id="globalTaskList"></div></section>
+ <div class="workspace"><button id="library" data-do="settings"><span data-i="layers"></span><span id="libName">上下文库</span></button><button class="tool" aria-label="协作设置" title="协作设置　⌘ ," data-do="settings"><span data-i="settings"></span></button></div>
+</aside>
+<main>
+ <section id="first" hidden>
+  <div class="firstArt" aria-hidden="true"></div>
+  <h1>添加第一位伙伴</h1>
+  <p>选择本机已安装的客户端，即可开始聊天。</p>
+  <button class="firstAdd" data-do="add"><span data-i="plus"></span>添加伙伴</button>
+ </section>
+ <header><div id="title"></div><span class="space"></span>
+  <button class="flat" data-do="folder" id="folder" aria-label="在 Finder 打开当前目录"><span data-i="folder"></span><span id="dir"></span></button>
+  <button class="tool" data-do="details" aria-label="对话选项" title="对话选项"><span data-i="more"></span></button>
+ </header>
+ <div id="feed"><div id="messages"></div></div>
+ <div id="bottom">
+  <button id="arrival" data-do="jump" hidden></button>
+  <div id="composer">
+   <div id="menu" hidden></div><div id="inviting" hidden aria-live="polite"></div>
+   <div id="attachment" hidden aria-live="polite"></div>
+   <div id="routeWarning" hidden role="alert"></div>
+   <div id="policyNotice" hidden aria-live="polite"></div>
+   <textarea id="box" rows="1" spellcheck="false" aria-label="消息"></textarea>
+   <div class="actions"><button class="tool" id="attach" data-do="attach" aria-label="添加附件" title="添加附件 · 文字、PDF 或原图（Codex 单聊）"><span data-i="clip"></span></button><button data-do="mention" id="invite" class="tool" aria-label="点名并分享本轮内容" title="点名伙伴并授权分享本轮原文" aria-haspopup="true"><span data-i="at"></span></button>
+   <button id="book" data-do="settings" title="共享上下文"><span data-i="book"></span><span id="bookText">上下文</span></button>
+   <button data-do="access" id="access" type="button" aria-pressed="false" title="查看本条消息的写入、转派、内容分享授权"><span data-i="tune"></span><span id="authorityText">权限 · 只读</span></button><span class="space"></span><span id="hint"></span><button id="go" data-do="go" aria-label="发送" title="发送"></button></div>
+  </div>
+ </div>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="sheetTop"><h2 id="sheetTitle"></h2><button class="tool" data-do="close" aria-label="关闭"><span data-i="close"></span></button></div><div id="sheetBody"></div><div id="sheetBottom"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="mail-receipt.js"></script><script src="chat.js"></script><script src="view.js"></script></body></html>

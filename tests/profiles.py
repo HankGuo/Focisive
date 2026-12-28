@@ -1,0 +1,101 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import json,sys
+base=Path(sys.argv[1]) if len(sys.argv)>1 else Path('candidate/src')
+variant='current' if base==Path('src') else 'candidate'
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path=str(next((Path.home()/'Library/Caches/ms-playwright/chromium_headless_shell-1200').glob('*/chrome-headless-shell'))))
+ p=b.new_page(viewport={"width":1090,"height":735})
+ p.set_default_timeout(2500)
+ errors=[]
+ p.on("pageerror",lambda error:errors.append(str(error)))
+ p.add_init_script("""window.actions=[];window.webkit={messageHandlers:{desk:{postMessage(m){
+  if(m.op==='pickFile'||m.op==='fileData')window.imported=m;
+  if(m.op==='load')queueMicrotask(()=>window.receive({op:'init',state:JSON.parse(localStorage.getItem('chats')||'null')||{members:adapters.slice()}}));
+  if(m.op==='save')localStorage.setItem('chats',JSON.stringify(m.state));if(m.op==='run')actions.push(m)
+ }}}}""")
+ p.goto((base/'index.html').resolve().as_uri())
+ p.wait_for_selector('.person')
+ ev=p.evaluate
+ def check(name,v):
+  assert v,name
+  print('PASS',name)
+ def click(selector):p.locator(selector).first.click()
+ def shot(name):p.wait_for_timeout(240);p.screenshot(path='evidence/direct/'+name+'.png',animations='disabled')
+ def answer(index,ok=True):
+  ev("window.receive({op:'result',id:actions["+str(index)+"].id,ok:"+str(ok).lower()+",text:'"+("已核对" if ok else "模型不可用")+"',metrics:{tokens:2400}})")
+ def select(agent):
+  click('[data-do=profile][data-id='+agent+']')
+ def once():
+  ev("""window.receive({op:'members',entries:Object.fromEntries(adapters.map(x=>[x,'/bin/'+x])),hints:{
+    codex:{model:'gpt-sample',effort:'high',choices:['demo-1','demo-2'],levels:{'demo-2':['low']}},
+    agy:{model:'Gemini Sample (High)',effort:'high'},kimi:{model:'kimi-code/flash',effort:'high',choices:['kimi-code/flash']},
+    mcode:{model:'minimax/demo',effort:'max'},claude:{model:'sonnet',effort:'medium'},codebuddy:{model:'hy4std',effort:'high'}
+  }})""")
+ once()
+ check('six visible per-client settings',p.locator('.profileAction').count()==6)
+ check('config hints without override','gpt-sample' in p.inner_text('.person.selected') and '思考 高' in p.inner_text('.person.selected'))
+ select('kimi')
+ check('client without effort never receives fake controls',p.locator('#effortChoice').is_disabled())
+ click('[data-do=close]')
+ select('codex')
+ p.select_option('#modelChoice','custom!')
+ p.fill('#modelInput','--plugin nope')
+ click('[data-do=saveProfile]')
+ check('bad flag prevented',p.locator('#sheet').is_visible() and p.inner_text('#profileError'))
+ p.select_option('#modelChoice','demo-2')
+ check('model-specific strengths',p.locator('#effortChoice option').count()==2)
+ p.select_option('#modelChoice','demo-1')
+ p.select_option('#effortChoice','high')
+ p.fill('#persona','独立评审')
+ click('[data-do=saveProfile]')
+ p.fill('#box','找 Kimi 复核海底世界的交互设计')
+ click('#roles')
+ p.select_option('[data-role=kimi]','custom!')
+ p.fill('#role_kimi','无障碍测试')
+ p.select_option('[data-role=codex]','架构师')
+ shot('roles')
+ click('[data-do=saveRoles]')
+ check('draft roles preview','本次分工 2' in p.inner_text('#roles') and '无障碍测试' in p.inner_text('#inviting'))
+ click('#go')
+ check('realistic helper isolated',ev("actions.length===1&&actions[0].agent==='kimi'&&!actions[0].effort&&actions[0].prompt.includes('无障碍测试')&&!actions[0].prompt.includes('架构师')"))
+ select('codex')
+ p.select_option('#modelChoice','demo-2')
+ p.select_option('#effortChoice','low')
+ click('[data-do=saveProfile]')
+ answer(0)
+ check('queued summary keeps settings',ev("actions.length===2&&actions[1].model==='demo-1'&&actions[1].effort==='high'&&actions[1].prompt.includes('架构师')&&!actions[1].prompt.includes('无障碍测试')"))
+ answer(1)
+ check('no message token billing',not ev("document.body.innerText.includes('tokens')"))
+ click('#allQuota')
+ ev("""while(quotaJob){const {id,agent}=quotaJob;window.receive({op:'quota',agent,id,report:agent==='claude'?{error:'api'}:{rows:[{name:'5 小时',left:45,reset:Date.now()+1000000},{name:'每周',left:71}]}})}""")
+ check('real quota surfaces','45%' in p.inner_text('.person.selected + .usageLine'))
+ shot('usage')
+ select('codex');shot('profile')
+ check('account windows with reset time','71%' in p.inner_text('#metrics') and '重置' in p.inner_text('#metrics'))
+ click('[data-do=close]')
+ p.fill('#box','再看一次')
+ click('#go')
+ check('one-time roles revert',ev("actions[2].model==='demo-2'&&actions[2].prompt.includes('独立评审')&&!actions[2].prompt.includes('架构师')"))
+ answer(2,False)
+ select('codex');p.select_option('#modelChoice','demo-1');click('[data-do=saveProfile]')
+ click('[data-do=retry]');click('[data-do=latest]')
+ check('explicitly retry with new model',ev("actions[3].model==='demo-1'"))
+ answer(3)
+ p.reload();p.wait_for_selector('.person');once()
+ check('reopen keeps profile only',ev("profile('codex').model==='demo-1'&&quotas.size===0"))
+ p.fill('#box','/usage');click('#go')
+ check('slash local only',ev("sheet.open&&quotaJob.agent==='codex'&&!actions.length"))
+ ev("""window.receive({op:'quota',...quotaJob,report:{rows:[{name:'主额度',left:0,reset:1}]}})""")
+ check('expired quota hidden','过期' in p.inner_text('#metrics') and '0%' not in p.inner_text('#metrics'))
+ click('[data-do=close]')
+ p.set_viewport_size({'width':790,'height':585})
+ p.emulate_media(color_scheme='dark')
+ p.fill('#box','@所有人 一起讨论三轮')
+ click('#roles')
+ check('all six roles available',p.locator('[data-role]').count()==6)
+ click('[data-do=saveRoles]')
+ check('small window controls reachable',ev("[...document.querySelectorAll('#box,#go,#roles,#book,#access,#contacts')].every(n=>n.getBoundingClientRect().right<=790 && n.getBoundingClientRect().bottom<=585)"))
+ shot('usage-dark')
+ check('no UI error',not errors)
+ b.close()

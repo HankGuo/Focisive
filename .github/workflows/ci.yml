@@ -1,0 +1,48 @@
+name: Offline macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-macos:
+    # Standard GitHub-hosted arm64 M1 image:
+    # https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      FOCISIVE_BRAND_ASSETS: neutral
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Apple Silicon and toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          swiftc --version
+          node --version
+          /usr/bin/python3 --version
+      - name: Static checks
+        run: bash tests/check.sh static
+      - name: Deterministic parser and policy
+        run: |
+          bash tests/check.sh parser
+          bash tests/check.sh policy
+          bash tests/check.sh session
+      - name: Actual local native process and filesystem boundary
+        run: |
+          bash tests/check.sh security
+          bash tests/check.sh lifecycle
+      - name: Neutral artwork, arm64 bundle and local signature
+        run: bash tests/check.sh build
+      # No model/provider commands, quota checks, secrets or live account access.
+      # No upload of local application bundles, raw traces, or screenshots.

@@ -1,0 +1,40 @@
+Focisive / 定焦
+Copyright (c) 2026 HANK (HankGuo)
+Project license: MIT (see LICENSE).
+
+Design acknowledgements / 设计致谢
+--------------------------------
+The Focisive implementation in this repository is independent; the following
+are source and design references, not bundled third-party runtimes, SDKs or
+directly copied source files:
+
+* T3 Code — Copyright (c) 2026 T3 Tools Inc.; MIT. Revision
+  25c43126bc68971b52486d70967f1054c79bfecb. Explicit provider/session
+  contracts and portable handoff design:
+  https://github.com/pingdotgg/t3code/tree/25c43126bc68971b52486d70967f1054c79bfecb
+  https://github.com/pingdotgg/t3code/blob/25c43126bc68971b52486d70967f1054c79bfecb/LICENSE
+* Orca — Copyright (c) Lovecast Inc.; MIT. Revision
+  654c4e347eb0df5a0ed387786b5068835d2f1ccb. Structured, correlated
+  mailbox delivery/receipt states:
+  https://github.com/stablyai/orca/tree/654c4e347eb0df5a0ed387786b5068835d2f1ccb
+  https://github.com/stablyai/orca/blob/654c4e347eb0df5a0ed387786b5068835d2f1ccb/LICENSE
+* Agent Client Protocol — Apache-2.0. Revision
+  507bb6e52d209f2e923ac27493478d4661b2fb1b. Capability, event and session
+  semantics; Focisive does not implement ACP transport or bundle its SDK:
+  https://github.com/agentclientprotocol/agent-client-protocol/tree/507bb6e52d209f2e923ac27493478d4661b2fb1b
+* CC Switch — Copyright (c) 2025 Jason Young; MIT, v4.0.54. Local
+  CLI discovery ordering inspiration (see candidate/src/Local.swift):
+  https://github.com/farion1231/cc-switch/tree/v4.0.54
+  https://github.com/farion1231/cc-switch/blob/v4.0.54/LICENSE
+* Mira messaging — public product interaction documentation, not a source import:
+  https://mira.pro/docs/messaging
+
+Artwork and names / 图形和名称
+------------------------------
+The tracked Focisive mark and neutral initials badges are original project
+artwork (see assets/GenerateIcons.swift and assets/Focisive.svg). They are
+included under the project license. Provider names are used only to identify
+CLI compatibility; their marks, trademarks, services and CLI software belong
+to their respective owners. No affiliation, endorsement or trademark grant
+is claimed or implied. Optional owner-supplied local artwork is excluded
+from the repository, license and public build.
