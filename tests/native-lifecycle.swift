@@ -20,6 +20,19 @@ func local(_ executable:String,_ args:[String])->Process{
     return p
 }
 let runner=Runner(),history=HistoryStore()
+let chat:[String:Any]=["id":"c","lead":"codex","rows":[["id":"old","body":"legacy"]]]
+let validData=try JSONSerialization.data(withJSONObject:["chats":[chat],"future":"retained"])
+check("older history retains unknown fields",(try? HistoryStore.decode(validData)["future"] as? String)=="retained")
+let broken:[String:Any]=["id":"c","lead":"codex","rows":[["route":["targets":"kimi"]]]]
+let malformed:[[String:Any]]=[
+    ["chats":NSNull()],["chats":"x"],["chats":[chat,chat]],["chats":[["rows":9]]],
+    ["chats":[broken]],["members":[1]],["libraries":[true]],["profiles":"invalid"]
+]
+for (index,value) in malformed.enumerated(){
+    let data=try JSONSerialization.data(withJSONObject:value)
+    check("refuse malformed history container \(index)",(try? HistoryStore.decode(data))==nil)
+}
+check("truncated JSON never loads",(try? HistoryStore.decode(Data("{".utf8)))==nil)
 var firstReport="",drained=false
 let sleeper=local("/bin/sleep",["10"])
 try runner.trackLocalQuotaLifecycle(sleeper){report in firstReport=report["error"] as? String ?? "missing"}
@@ -83,6 +96,22 @@ check("failed unrelated number 429",!quotaFailure("could not save record 429",""
 check("failed storage problem",!quotaFailure("storage error: quota exceeded in fixture volume","",failed:true),true)
 check("failed timeout",!quotaFailure("timeout after 429ms","",failed:true),true)
 check("failed unauthorized is not quota",!quotaFailure("HTTP 401 Unauthorized","",failed:true),true)
+let message=#"{"type":"item.completed","item":{"type":"agent_message","text":"ok"}}"#
+let end=#"{"type":"turn.completed"}"#
+let errorEvent=#"{"type":"error","message":"failed"}"#
+for (index,events) in [[end,message],[message,end,end],[message,end,errorEvent],
+    [message,errorEvent,end],[message,end,"{"],[message,"{",end],[end],
+    [message.replacingOccurrences(of:"ok",with:" "),end]].enumerated(){
+    check("incomplete or contradictory codex sequence \(index)",Reply.parse(Data(events.joined(separator:"\n").utf8),"codex").failed,true)
+}
+check("complete codex stream",!Reply.parse(Data((message+"\n"+end+"\n").utf8),"codex").failed,true)
+for agent in ["agy","claude","codebuddy"] {
+    for (index,raw) in [#"{"result":" "}"#,#"{"status":"pending","result":"partial"}"#,
+                        #"[{"type":"result","result":"old"},{"type":"error","message":"failed"}]"#,
+                        #"{"type":"error","result":"not a success"}"#].enumerated() {
+        check("invalid final \(agent) \(index)",Reply.parse(Data(raw.utf8),agent).failed,true)
+    }
+}
 let codex=Reply.parse(Data("{\"type\":\"turn.failed\",\"error\":{\"code\":429,\"message\":\"request failed\"}}".utf8),"codex")
 check("Codex explicit failed machine event",codex.failed && quotaFailure(codex.body,"",failed:codex.failed,machineError:codex.stats["quotaError"] as? Bool==true),true)
 let agy=Reply.parse(Data("{\"status\":\"error\",\"error\":{\"code\":\"RESOURCE_EXHAUSTED\",\"message\":\"request failed\"}}".utf8),"agy")

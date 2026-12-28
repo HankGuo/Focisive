@@ -16,7 +16,7 @@ import Foundation
             let local=LocalTools.discover()
             for id in agentIDs {
                 guard let url=local.entries[id] else{print("MISS "+id);continue}
-                print("FOUND "+id+" "+url.path.replacingOccurrences(of:home.path,with:"~"))
+                print("FOUND "+id+" "+url.lastPathComponent)
             }
             print("mcode shim",local.wrapper != nil)
             return

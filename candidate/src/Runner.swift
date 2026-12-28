@@ -193,9 +193,14 @@ struct Reply {
         if agent=="codex" {
             var events=false, end=false, error=""
             for row in data.split(separator:10) {
-                guard let e=(try? JSONSerialization.jsonObject(with:Data(row))) as? Fields,let type=e["type"] as? String else{continue}
+                // One exec request is one turn. A damaged stream or data after
+                // the terminal event cannot confirm a successful response.
+                guard !end,let e=(try? JSONSerialization.jsonObject(with:Data(row))) as? Fields,
+                      let type=e["type"] as? String else {
+                    return Reply(body:"Codex 返回了不完整或重复的终态，请核对执行结果。",failed:true)
+                }
                 switch type {
-                case "thread.started","turn.started":events=true
+                case "thread.started","turn.started":events=true;reply.body=""
                 case "item.completed":
                     events=true
                     if let item=e["item"] as? Fields,item["type"] as? String=="agent_message" {reply.body=item["text"] as? String ?? ""}
@@ -203,17 +208,20 @@ struct Reply {
                 case "error","turn.failed":
                     events=true
                     error=(e["error"] as? Fields)?["message"] as? String ?? e["message"] as? String ?? ""
+                    // A retry must produce a fresh assistant message.
+                    reply.body=""
                     if type=="turn.failed" {reply.failed=true}
                     if quotaMachineError(e){reply.stats["quotaError"]=true}
                 default:break
                 }
             }
             if events {
-                if !end || reply.failed {reply.failed=true;reply.body=error.isEmpty ? "Codex 没有返回完整结果，请先核对进度。":error}
+                if !end || reply.failed || reply.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {reply.failed=true;reply.body=error.isEmpty ? "Codex 没有返回完整结果，请先核对进度。":error}
                 return reply
             }
         } else if agent != "kimi",let value=try? JSONSerialization.jsonObject(with:data) {
-            let event=(value as? Fields) ?? (value as? [Fields])?.last(where:{$0["type"] as? String=="result"})
+            let last=(value as? [Fields])?.last
+            let event=(value as? Fields) ?? (last?["type"] as? String == "result" ? last:nil)
             guard let e=event else{return Reply(body:"未收到完整的最终回复，请检查 CLI 输出格式。",failed:true)}
             let status=(e["status"] as? String ?? "").lowercased()
             if agent=="mcode" {
@@ -234,10 +242,12 @@ struct Reply {
                 }
             }
             let explicitQuota=quotaMachineError(e)
-            reply.failed=(e["is_error"] as? Bool == true) || ["failed","error","cancelled","timeout","timed_out","aborted"].contains(status) || explicitQuota || (agent=="mcode" && status != "succeeded")
+            let invalidStatus=["failed","error","cancelled","canceled","timeout","timed_out","aborted","running","pending","queued","in_progress","partial"].contains(status)
+            let invalidType=["error","failed","progress","partial"].contains((e["type"] as? String ?? "").lowercased())
+            reply.failed=(e["is_error"] as? Bool == true) || invalidStatus || invalidType || explicitQuota || (agent=="mcode" && status != "succeeded")
             if explicitQuota{reply.stats["quotaError"]=true}
             reply.body=(agent=="mcode" ? e["output"] : (e["result"] ?? e["response"] ?? e["output"] ?? e["error"])) as? String ?? ""
-            if reply.body.isEmpty {reply.failed=true;reply.body=(e["error"] as? Fields)?["message"] as? String ?? "没有收到 CLI 最终回复。"}
+            if reply.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {reply.failed=true;reply.body=(e["error"] as? Fields)?["message"] as? String ?? "没有收到 CLI 最终回复。"}
             if let usage=e["modelUsage"] as? Fields,usage.count==1,let id=usage.keys.first,cleanModel(id) {reply.stats["actual"]=id}
             if let m=e["model"] as? Fields,let id=m["modelId"] as? String,cleanModel(id){reply.stats["actual"]=id}
             return reply

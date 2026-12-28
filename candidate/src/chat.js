@@ -32,7 +32,7 @@ function strengths(id,model){
   return specific?.length?specific:h?.efforts||baseEfforts[id]||[]
 }
 function setProfile(id,model,effort,role=''){
-  if(!ids.includes(id)||(model&&!validModel(model))||(effort&&!strengths(id,model).includes(effort))||typeof role!=='string'||role.length>240)return false
+  if(!ids.includes(id)||typeof model!=='string'||typeof effort!=='string'||(model&&!validModel(model))||(effort&&!strengths(id,model).includes(effort))||typeof role!=='string'||role.length>240)return false
   db.profiles??={}
   const p=db.profiles[id]||{}
   db.profiles[id]={model,effort,role:role.trim(),recent:[...new Set([model,...(p.recent||[])].filter(validModel))].slice(0,8)}
@@ -597,9 +597,36 @@ function addRow(c,r,by,body,state,kind,source,replacesStart=null){
   if(replacesStart&&replacesStart.kind==='start'&&replacesStart.turn===r.id)replacesStart.obsolete=true
   return row
 }
-function needsStartCheckpoint(c,first){
-  const steps=c.rows.filter(x=>x.turn===first.turn&&x.kind!=='user')
+function needsStartCheckpoint(c,first,steps=c.rows.filter(x=>x.turn===first.turn&&x.kind!=='user')){
   return !steps.length||steps.every(x=>x.kind==='start'&&x.obsolete===true&&!x.archived)
+}
+// A save can land between a successful result and the next asynchronous
+// dispatch. Reconstruct only the missing step. Never start a process on load.
+function restoreStage(c,first,history){
+  const route=first.route
+  if(route?.authVersion!==3||!Array.isArray(route.targets)||!route.targets.length)return
+  const steps=history.filter(x=>!x.obsolete)
+  if(steps.some(x=>x.archived||x.kind==='summary'||!['ok','blocked'].includes(x.state)))return
+  const pass=steps.reduce((n,x)=>Math.max(n,x.pass||1),1)
+  const rows=steps.filter(x=>(x.pass||1)===pass)
+  const helpers=rows.filter(x=>x.kind==='help')
+  const resume=(kind,n=pass)=>{
+    c.rows.push({kind,id:uid(),turn:first.turn,by:c.lead,source:'me',pass:n,passes:route.passes||1,
+      state:'stopped',body:'上一步已保存。手动继续剩余步骤。',ts:Date.now()})
+  }
+  if(!helpers.length){
+    if(route.plan&&rows.some(x=>x.kind==='plan'&&x.state==='ok'))resume('start')
+    return
+  }
+  if(helpers.length!==route.targets.length)return
+  const next=helpers.find(x=>x.state==='blocked')
+  if(next){
+    if(route.serial){next.state='stopped';next.body='上一步已保存。手动继续串行任务。'}
+    return
+  }
+  if(pass>=(route.passes||1))resume('summary')
+  else if(rows.some(x=>x.kind==='review'&&x.state==='ok'))resume('start',pass+1)
+  else resume('review')
 }
 function changed(c){
   if(db.active!==c.id)c.unread=true
@@ -702,11 +729,11 @@ function inspectHandoff(body,nonce){
   }catch{return {kind:'malformed'}}
 }
 function parseHandoff(body,nonce){return inspectHandoff(body,nonce).action||null}
-function containsUnapprovedRaw(r,agent,task){
+function containsUnapprovedRaw(r,agent,task,notes=[]){
   if(shareApproved(r.route||r,agent))return false
-  const normalize=v=>String(v||'').replace(/\s+/g,' ').trim()
+  const normalize=v=>String(v||'').normalize('NFC').replace(/[\u200B-\u200D\uFEFF\s]+/g,' ').trim()
   const t=normalize(task)
-  return [r.input,r.attachment?.text].map(normalize).some(raw=>raw&&(t===raw||raw.length>=12&&t.includes(raw)))
+  return [r.input,r.attachment?.text,...notes.map(n=>n.text)].map(normalize).some(raw=>raw&&t.includes(raw))
 }
 function continuityAuthority(r,row,settings,readOnly){
   return JSON.stringify({v:1,authVersion:r.route?.authVersion,writable:!readOnly,
@@ -769,8 +796,9 @@ function request(c,r,row){
           const inspected=inspectHandoff(row.body,key),action=inspected.action
           if(inspected.kind==='malformed'){row.state='fail';row.body='协作协议格式无效，未发出任何新请求。请手动重试。'}
           if(action){
-            if(handoffChoices(c,r,row).includes(action.to)&&!containsUnapprovedRaw(r,action.to,action.task)){row.action=action;row.body=action.before||'请求 '+nameOf(action.to)+' 协助';row.state='waiting'}
-            else if(containsUnapprovedRaw(r,action.to,action.task)){row.state='fail';row.body='转派内容包含未授权分享的完整原话或附件摘录，未发出协作请求。请另给该伙伴独立范围或本人明确授权。'}
+            const unapproved=containsUnapprovedRaw(r,action.to,action.task,group(c,r).find(x=>x.kind==='user')?.notes)
+            if(handoffChoices(c,r,row).includes(action.to)&&!unapproved){row.action=action;row.body=action.before||'请求 '+nameOf(action.to)+' 协助';row.state='waiting'}
+            else if(unapproved){row.state='fail';row.body='转派内容包含未授权分享的完整原话、补充或附件摘录，未发出协作请求。请另给该伙伴独立范围或本人明确授权。'}
             else {row.state='fail';row.body=(action.before?action.before+'\n':'')+'协作请求未执行：伙伴未授权、不在名单、属于祖先或超过本任务上限。'}
           }
         }
@@ -895,6 +923,7 @@ async function finish(c,r,manual=false){
   const rows=stage(c,r), helpers=rows.filter(x=>x.kind==='help')
   if(!helpers.some(x=>x.state==='ok'))return
   r.partial=helpers.some(x=>x.state!=='ok')
+  if(manual&&!r.partial)return
   if(r.partial&&!manual&&r.policy!=='draft')return
   const prior=rows.filter(x=>x.kind==='summary'&&!x.obsolete)
   if(prior.some(x=>x.state==='ok'))return
@@ -917,6 +946,8 @@ async function execute(c,r,row,manual=false,replacesStart=null){
         if(row.state!=='ok')return
         planHelpers(c,r,row.body)
       }
+    }else if(replacesStart&&r.targets.length&&(r.pass>1||stage(c,r).some(x=>x.kind==='plan'&&x.state==='ok'))){
+      planHelpers(c,r,stage(c,r).find(x=>x.kind==='plan'&&x.state==='ok')?.body,replacesStart)
     }else if(!r.targets.length||r.plan){
       const lead=addRow(c,r,c.lead,'','queued',r.plan?'plan':'reply','me',replacesStart)
       await routed(c,r,lead)
@@ -957,6 +988,11 @@ function capacity(){
 async function submit(text){
   const c=current(),input=text.trim()
   if(!c||!input)return
+  if(/^\/usage$/i.test(input)){
+    c.draft='';delete c.followup;clearDraftAuthorization(c);beginTurn();save()
+    if(typeof inspector==='function')inspector(c.lead)
+    refreshQuota(c.lead);return
+  }
   if(c.followup){
     const turn=c.followup,r=runs.get(turn),user=c.rows.find(x=>x.turn===turn&&x.kind==='user')
     if(!r||r.thread!==c.id||!user){delete c.followup;clearDraftAuthorization(c);toast('原任务已结束；请另发新任务。');save();render();return}
@@ -975,11 +1011,6 @@ async function submit(text){
     for(const job of denied)job.done({ok:false,text:'用户补充已撤销该步骤的权限，请核对后另发任务。'})
     c.draft='';delete c.followup;delete c.roles;delete c.order;delete c.single;clearDraftAuthorization(c)
     beginTurn();changed(c);return
-  }
-  if(/^\/usage$/i.test(input)){
-    c.draft='';clearDraftAuthorization(c);beginTurn();save()
-    if(typeof inspector==='function')inspector(c.lead)
-    refreshQuota(c.lead);return
   }
   if(!capacity())return
   if(input.length>9000){toast('消息过长，请分成两条发送');return}
@@ -1038,6 +1069,8 @@ function recover(c,turn){
   return r
 }
 function replacements(c,row){
+  // Child receipts and session handles belong to the original caller.
+  if(row.waitingChild||row.chain?.length||row.action||row.sessionReady||row.sessionLost)return []
   const route=c.rows.find(x=>x.turn===row.turn&&x.kind==='user')?.route||{}
   const scoped=new Set([...(route.targets||[]),...(route.allowed||[])])
   return ids.filter(id=>id!==c.lead&&scoped.has(id)&&!route.revoked?.includes(id)&&(shareApproved(route,id)||!!route.recipientTasks?.[id])&&(!localEntries||localEntries[id])&&!c.rows.some(x=>x.turn===row.turn&&x.by===id))
@@ -1100,11 +1133,16 @@ function archiveTurn(turn){
   for(const x of c.rows)if(x.turn===turn&&outstanding(x))x.archived=true
   changed(c)
 }
+function canInterim(rows){
+  const helpers=rows.filter(x=>x.kind==='help')
+  return helpers.some(x=>x.state==='ok')&&helpers.some(outstanding)&&
+    !rows.some(x=>x.kind==='summary'&&!x.obsolete)
+}
 async function interim(turn){
   const c=current()
-  if(runs.has(turn))return
+  if(!c||runs.has(turn)||isDraining(turn))return
   const r=recover(c,turn)
-  if(r&&group(c,r).some(outstanding))return execute(c,r,null,true)
+  if(r&&canInterim(stage(c,r)))return execute(c,r,null,true)
 }
 window.receive=function(m){
   if(m.op==='quota'){acceptQuota(m);return}
@@ -1143,13 +1181,20 @@ window.receive=function(m){
     ids.splice(0,ids.length,...new Set(saved.filter(id=>adapters.includes(id))))
     db.members=ids
     for(const c of db.chats){
+      const history=new Map()
       for(const row of c.rows){
+        if(row.turn&&row.kind!=='user'){
+          if(!history.has(row.turn))history.set(row.turn,[])
+          history.get(row.turn).push(row)
+        }
         if(['busy','queued','waiting'].includes(row.state)){if(row.launched===true&&row.readOnly===false)row.uncertainWrite=true;row.state='stopped';row.body='上次对话已中断，请先核对已有产物'}
         delete row.bridgeNonce;if(row.sessionReady===true){row.sessionLost=true;row.continuityMode='native-unverified'}delete row.sessionReady;delete row.nativePhase;delete row.nativeAt
         if(globalThis.MailReceipt){if(globalThis.MailReceipt.isValid(row.mail))row.mail=globalThis.MailReceipt.recover(row.mail);else delete row.mail}
       }
       for(const first of c.rows.filter(x=>x.kind==='user'&&x.turn)){
-        if(needsStartCheckpoint(c,first))c.rows.push({id:uid(),turn:first.turn,by:c.lead,kind:'start',state:'stopped',body:'上次保存后尚未派发。手动重试才会发出请求。',ts:Date.now()})
+        const steps=history.get(first.turn)||[]
+        if(needsStartCheckpoint(c,first,steps))c.rows.push({id:uid(),turn:first.turn,by:c.lead,kind:'start',state:'stopped',body:'上次保存后尚未派发。手动重试才会发出请求。',ts:Date.now()})
+        else restoreStage(c,first,steps)
       }
     }
     loaded=true
@@ -1159,4 +1204,3 @@ window.receive=function(m){
   }else if(m.op==='settings'&&loaded)settings()
   else if(m.op==='error'||m.op==='fatal')toast(m.text,m.op==='fatal')
 }
-

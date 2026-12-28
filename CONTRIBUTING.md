@@ -12,9 +12,11 @@ On an arm64 Mac with Xcode command line tools, Node.js (v20+), and Python 3:
 bash tests/check.sh static
 bash tests/check.sh parser
 bash tests/check.sh policy
+bash tests/check.sh logic
 bash tests/check.sh session
 bash tests/check.sh security
 bash tests/check.sh lifecycle
+bash tests/check.sh fixtures
 FOCISIVE_BRAND_ASSETS=tracked bash tests/check.sh build
 ```
 

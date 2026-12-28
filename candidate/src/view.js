@@ -369,7 +369,10 @@ function turnHTML(c,turn,rows,opened,cut){
    out+=message(question,c)+'<div class="finalCaption">主控结论</div>'+message(final,c)+`<details class="exchange" data-turn="${safe(turn)}" ${opened.has(turn)?'open':''}><summary><span class="stack">${participants.map(avatar).join('')}</span><strong>协作记录 · ${safe(label)}</strong>${icon('right',14)}</summary>${renderRows(rows.filter(x=>x.by!=='me'),final.id)}</details>`
  }else{
    out+=renderRows(rows)
-   if(!runs.has(turn)&&!isDraining(turn)&&hits>0&&hits!==helpers.length&&!final&&rows.some(outstanding))out+=`<div class="partial">已收到 ${hits} / ${helpers.length} 份回复<button data-do="interim" data-id="${safe(turn)}">先看阶段汇总</button></div>`
+   const pass=rows.reduce((n,x)=>Math.max(n,x.pass||1),1)
+   const round=rows.filter(x=>(x.pass||1)===pass)
+   const direct=round.filter(x=>x.kind==='help')
+   if(!runs.has(turn)&&!isDraining(turn)&&!final&&canInterim(round))out+=`<div class="partial">已收到 ${direct.filter(x=>x.state==='ok').length} / ${direct.length} 份回复<button data-do="interim" data-id="${safe(turn)}">先看阶段汇总</button></div>`
    if(!runs.has(turn)&&!isDraining(turn)&&rows.some(x=>outstanding(x)&&!x.obsolete))out+=btn('archive','结束等待',turn,'archive')
  }
  return out

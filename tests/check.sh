@@ -44,11 +44,15 @@ case "${1:-static}" in
     bash tests/history-native.sh
     ;;
   logic)
-    echo "OFFLINE LOGIC REGRESSION — simulated message bridge; NOT live CLI, NOT acceptance"
+    echo "0.1.4 dispatch contract — simulated bridge. Historical 0.1.0 expectations: legacy-logic"
+    node --test tests/dispatch-matrix.test.cjs
+    ;;
+  legacy-logic)
+    echo "0.1.0 compatibility diagnostic — incompatible implicit permissions. See tests/core-policy-contract.md"
     PROBE=1 WORKSPACE=1 CHAT_PATH=candidate/src/chat.js node --test tests/chat.test.cjs
     ;;
   fixtures)
-    echo "LEGACY ISOLATED FIXTURE REGRESSION — synthetic processes, NOT real provider acceptance"
+    echo "ISOLATED DISCOVERY AND RESOURCE REGRESSION — synthetic processes, NOT real provider acceptance"
     bash tests/discovery.sh
     bash tests/resources.sh
     ;;
@@ -99,7 +103,7 @@ case "${1:-static}" in
     bash tests/real-acceptance.sh "$@"
     ;;
   *)
-    echo "usage: bash tests/check.sh [static|parser|policy|session|security|lifecycle|local-ui|history|logic|fixtures|build|verify [candidate.app]|real [--quota-only|--codex-quota-only|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native|--agy-codex-independent|--configured-single <agent>|--configured-pair <lead> <partner>|--configured-independent <survivor> <cancel-target>]]" >&2
+    echo "usage: bash tests/check.sh [static|parser|policy|session|security|lifecycle|local-ui|history|logic|legacy-logic|fixtures|build|verify [candidate.app]|real [--quota-only|--codex-quota-only|--agy|--agy-files|--kimi-oauth|--codex|--codex-agy|--agy-codex-native|--agy-codex-independent|--configured-single <agent>|--configured-pair <lead> <partner>|--configured-independent <survivor> <cancel-target>]]" >&2
     exit 2
     ;;
 esac

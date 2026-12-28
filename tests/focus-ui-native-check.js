@@ -45,6 +45,17 @@
   assert($('#inviting').textContent.includes(nameOf(helper))&&!$('#inviting').hidden,'visible removable recipient chip')
   click('#access')
   assert($('[data-share-person='+helper+']').checked&&!$('[data-share-person='+third+']').checked,'unified panel discloses exact per-person share scope')
+  const advanced=$('.advancedAuthorization')
+  advanced.open=true
+  const footer=$('#sheetBottom'),scroll=$('#sheetBody')
+  const inDialog=()=>{
+    const r=footer.getBoundingClientRect(),bounds=sheet.getBoundingClientRect()
+    return r.top>bounds.top&&r.bottom<=bounds.bottom+1&&r.bottom<=innerHeight
+  }
+  assert(inDialog(),'authorization buttons visible with advanced options expanded')
+  scroll.scrollTop=scroll.scrollHeight
+  assert(inDialog()&&scroll.scrollTop>0,'permission details scroll independently of actions')
+  advanced.open=false;scroll.scrollTop=0
   await shot('unified_authorization')
   click('[data-share-person='+third+']');click('[data-do=close]')
   assert(same(round().shareRoster,[helper]),'cancel leaves prior exact share scope')
@@ -106,6 +117,35 @@
   await shot('global_tasks')
   click('#globalTaskList [data-id="'+synthChat.id+'|qa-other-paused"]')
   assert(current().id===synthChat.id&&$('#messages [data-row="qa-other-paused"]'),'global card navigates straight to original conversation and task')
+  // Browser FileReader -> real Swift parser -> WKWebView. No personal files.
+  const loadFile=async(name,body)=>{
+    attachFiles([new File([body],name)])
+    await until(()=>!importing.has(current().id),'file response '+name)
+    return current().attachment
+  }
+  for(const [name,data] of [['empty.txt',''],['space.txt','  '],['.private.txt','hidden'],
+      ['bad.txt','A\0B'],['raw.txt',new Uint8Array([255])],['fake.pdf','invalid'],
+      ['binary.exe','data'],['large.txt','x'.repeat(6*1024*1024+1)]]){
+    assert(!await loadFile(name,data),'attachment refused '+name)
+  }
+  for(const n of [3999,4000,4001,6*1024*1024]){
+    const input=n>4001?'a':'🌲'
+    const file=await loadFile('tree.md',input.repeat(n))
+    assert(file?.text===input.repeat(Math.min(n,4000))&&file.partial===(n>4000),'attachment scalar and byte limits '+n)
+    click('[data-do=detach]')
+  }
+  const canvas=document.createElement('canvas')
+  canvas.width=4;canvas.height=4
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+  if(!ids.includes('codex')&&localEntries.codex)addMember('codex')
+  if(ids.includes('codex')){
+    openLead('codex')
+    assert(!await loadFile('broken.png','not an image'),'reject broken PNG')
+    assert((await loadFile('sample.png',png))?.image?.endsWith('.png'),'single Codex image saved')
+    click('[data-do=detach]')
+    openLead(ids.find(id=>id!=='codex'))
+    assert(!await loadFile('sample.png',png),'reject images for another lead')
+  }
   assert(!runs.size&&!active.size&&!quotaJob&&!quotaQueue.length,'no model or quota execution requested')
   log('PASS FINISH REAL NATIVE FOCUS UI',true)
  }catch(e){log('FAIL '+String(e),true)}

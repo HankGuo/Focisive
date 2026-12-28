@@ -2,13 +2,13 @@
 
 [返回首页 / Back to README](../README.md) · [设计与边界 / Design](DESIGN.md)
 
-当前记录为 **0.1.4 beta**（2026-12-29，开发者 Mac 同源验收，源码指纹 eed49473…）；以下区分当前真实验收与此前构建的历史证据。
+**0.1.4 beta · build 6** 的离线检查见[独立回归记录](QA-0.1.4.md)。下文中厂商账号实测均来自先前构建，源码指纹 `eed49473…` 或更早。本次未向厂商发请求。
 
-This records **0.1.4 beta** (2026-12-29, same-source developer Mac verification, fingerprint eed49473…). Current live checks are distinguished from historical evidence.
+[Build 6 offline results](QA-0.1.4.md) are separate from the live account evidence below, which applies to `eed49473…` or earlier builds.
 
-[完整演示录屏 / Full UI walkthrough (43s MP4)](images/focisive-demo.mp4) · [界面原图 / Actual UI screenshot](images/focisive-overview.png)
+[操作录屏 / Walkthrough (23s MP4)](images/focisive-demo.mp4) · [界面原图 / Screenshot](images/focisive-overview.png) · 0.1.4 界面实录，使用模拟回信 / Native UI, simulated replies.
 
-![Actual 0.1.2 UI with a Codex read-only draft and an explicitly selected Kimi recipient (unsent)](images/focisive-overview.png)
+![定焦 0.1.4 查看分工和原始回信，内容为演示数据 / Reviewing sample replies in Focisive](images/focisive-overview.png)
 
 ## 体验流程 / Workflow
 
@@ -71,7 +71,7 @@ Start with one CLI that already works in your terminal. Send a read-only task, c
 
 These are launch-adapter entries present in the source, not endorsements or universal compatibility claims. CLI versions, trust settings, accounts, selected models, allowances and network conditions all affect readiness.
 
-| CLI | 本机修复构建调用状态 / Local fix-build live status | 额度查询 / Quota lookup |
+| CLI | 先前构建 eed49473 实测 / Earlier live checks | 额度查询 / Quota lookup |
 | --- | --- | --- |
 | Antigravity (agy) | 单次严格通过 / Strict single-call pass | 此前隔离订阅检查可用 / Prior isolated subscription lookup worked |
 | Codex (codex) | eed49473 单次实际启动后因额度错误退出1，原任务正确挂起；历史正向通过 / One actual start on eed49473, exit 1 with quota error; original task correctly paused; earlier positive pass | 可选 / Optional |
@@ -89,7 +89,7 @@ These are launch-adapter entries present in the source, not endorsements or univ
 - MiniMax Code 0.9.2 需要与实际 Node ABI 兼容的 better-sqlite3 12.11.1 原生依赖。开发者 Mac 曾在原厂终端即出现退出码4、SQLite 原生绑定缺失，并非定焦额度问题。已从 [官方 v12.11.1 发布资产](https://github.com/WiseLibs/better-sqlite3/releases/expanded_assets/v12.11.1) 校验与现有 Node ABI / 架构匹配的二进制，原生内存 SQLite 读写后再用原厂 CLI 实测，恢复正常。其他 Mac 应首先用其实际版本的官方安装、修复流程，不能直接套用该机器的二进制版本。不要清空真实运行数据库或账号目录。
 - On the developer's Mac, MiniMax Code 0.9.2 initially failed even in the original terminal (exit 4, missing SQLite native binding). Matching the installed Node ABI and architecture to [the official better-sqlite3 v12.11.1 release asset](https://github.com/WiseLibs/better-sqlite3/releases/expanded_assets/v12.11.1) and verifying an in-memory SQLite round-trip restored the original CLI. This was an actual installation repair, not a Focisive quota failure. For other Macs, follow the official install or repair procedure appropriate to that version. Do not delete live databases or account directories.
 
-## 能力验真 / Verification
+## 历史验收 / Historical verification
 
 以下表格刻意把“代码已实现”“本机行为已测”和“真实模型已测”分开。下一次版本会更新事实，不用理论代替验收。
 
@@ -97,11 +97,11 @@ The table deliberately separates implementation, local behavior, and real-provid
 
 | 功能 / Capability | 本机修复构建证据边界 / Local fix-build evidence |
 | --- | --- |
-| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 本次真实 Agy、MiniMax 两进程交叠，两者同时活动时只停止 MiniMax（退出15），Agy严格通过并落盘（20断言）；不证明六家同时可用 / Current actual Agy and MiniMax processes overlapped; targeted MiniMax stop (exit 15) while both active; Agy exact answer completed and persisted (20 checks). Not six-way concurrency |
+| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 先前构建的 Agy、MiniMax 两进程交叠，两者同时活动时只停止 MiniMax（退出15），Agy严格通过并落盘（20断言）；不证明六家同时可用 / Recorded Agy and MiniMax processes overlapped; targeted MiniMax stop (exit 15) while both active; Agy exact answer completed and persisted (20 checks). Not six-way concurrency |
 | 默认只读、角色授权、原文单独共享 / Read-only defaults, routing and content permissions | 本机策略、系统防护及实际原生 UI；不构成 DLP / Local policy, OS protection and actual UI; not DLP |
-| 本机 CLI 拉起与文本回复 / Native CLI text response | 当前五家单次严格通过（各10断言），Codex 在同源构建实际单次调用因额度错误退出1；未独立认证服务端模型身份 / Five current strict singles (10 assertions each); one actual Codex call on the same source exited 1 with quota error; provider-side model identity not independently attested |
-| 实际额度错误、挂起与持久保存 / Quota-error pause and persistence | 当前 eed49473 的 Codex 单次实际失败后，界面与磁盘的原任务均正确挂起，无自动重试；此前0.1.2/0.1.3真实耗尽与同任务手动恢复。当前正向调用待验 / One actual Codex failure on eed49473 correctly paused the original task in the UI and on disk without automatic retry; prior 0.1.2/0.1.3 actual exhaustion and same-task manual recovery; current positive call remains pending |
-| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 当前五家20/20有向路线实际内容、回执和落盘通过（60次实际退出0）；严格格式10/20通过，另外10条多1个空格，独立原生UI重新打开后内容正确。Codex相关10条因实际额度错误未启动 / Current five providers: 20/20 directed live content, receipts and persistence (60 process exits 0); 10/20 exact formatting, 10 one-extra-space partials reopened correctly in independent native UI. Ten Codex directions not started due to actual quota error |
+| 本机 CLI 拉起与文本回复 / Native CLI text response | 先前构建的五家单次严格通过（各10断言），Codex 在同源构建实际单次调用因额度错误退出1；未独立认证服务端模型身份 / Five recorded strict singles (10 assertions each); one actual Codex call on the same source exited 1 with quota error; provider-side model identity not independently attested |
+| 实际额度错误、挂起与持久保存 / Quota-error pause and persistence | 先前构建 eed49473 的 Codex 单次实际失败后，界面与磁盘的原任务均正确挂起，无自动重试；此前0.1.2/0.1.3真实耗尽与同任务手动恢复。新构建的正向调用待验 / One actual Codex failure on eed49473 correctly paused the original task in the UI and on disk without automatic retry; prior 0.1.2/0.1.3 actual exhaustion and same-task manual recovery; current positive call remains pending |
+| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 先前构建的五家20/20有向路线实际内容、回执和落盘通过（60次实际退出0）；严格格式10/20通过，另外10条多1个空格，独立原生UI重新打开后内容正确。Codex相关10条因实际额度错误未启动 / Previously tested five providers: 20/20 directed live content, receipts and persistence (60 process exits 0); 10/20 exact formatting, 10 one-extra-space partials reopened correctly in independent native UI. Ten Codex directions not started due to actual quota error |
 | 同任务 Agy 原生会话预览 / Optional same-task Agy native session | 此前0.1.3 Agy→Codex→Agy 原生 ID 续接通过，本次确定性契约通过，未重跑该原生续接链；默认仍是有限便携上下文 / Earlier native continuation passed; current deterministic contract passed; exact native chain not rerun. Bounded portable context is default |
 | 写入、取消和恢复 / Writes, cancellation and recovery | 实际本机系统边界、项目写锁、重试确认及 UI；多厂商真实写入未验 / Actual local OS boundaries, round-scoped project write lease, retry-review and UI; multi-provider live writes unverified |
 
@@ -138,11 +138,13 @@ Run these commands in the repository root. These levels are distinct; simulated 
     bash tests/check.sh static
     bash tests/check.sh parser
     bash tests/check.sh policy
+    bash tests/check.sh logic
     bash tests/check.sh session
 
     # Native local tests / 本机系统与原生交互，零模型推理
     bash tests/check.sh security
     bash tests/check.sh lifecycle
+    bash tests/check.sh fixtures
     bash tests/check.sh local-ui
     bash tests/check.sh history
 
@@ -170,11 +172,11 @@ Live-provider QA uses an isolated test workspace and an independent exact dispat
     # configured-single <agent> / configured-pair <lead> <partner> / configured-independent <survivor> <cancel-target>
     # Historical preemptive quota recovery modes have been retired.
 
-<code>FOCISIVE_QA_COMPILE_ONLY=1</code> 只编译测试包，**不是** E2E；logic 与剩余 fixtures 是确定性或系统级诊断，不是模型验收。更多合同见 [核心策略](../tests/core-policy-contract.md) 和 [会话适配](../tests/session-adapter-contract.md)。
+<code>FOCISIVE_QA_COMPILE_ONLY=1</code> 只编译测试包，**不是** E2E；logic 使用模拟桥接，fixtures 使用本机测试进程。旧版隐式授权诊断保留在 legacy-logic。更多合同见 [核心策略](../tests/core-policy-contract.md) 和 [会话适配](../tests/session-adapter-contract.md)。
 
 <code>FOCISIVE_QA_COMPILE_ONLY=1</code> compiles a QA package only; it is **not** E2E. Logic and remaining fixtures are deterministic or system-level diagnostics rather than live model acceptance. See the [core policy contract](../tests/core-policy-contract.md) and [session adapter contract](../tests/session-adapter-contract.md).
 
-实际模型验收在同源隔离原生 QA 包中运行，有独立派发预算与实际进程记录，不是生产安装包字节级 E2E。当前五家单次严格通过；20条有向链各三次实际调用，真实内容、原任务回执和落盘通过，60次进程退出0。其中10条逐字符格式完全正确，其余10条仅多一个 ASCII 空格，保留严格 PARTIAL 记录；另行打开真实 WKWebView 历史验证持久内容正确。真实独立并发测试20断言通过：两个实际进程启动相隔124ms，两者同时活动时 UI 仅定向停止 MiniMax，退出15，Antigravity 仍正常返回精确内容并保存在原任务。Codex 在最终源 eed49473 于 2026-12-29 02:33（UTC+8）启动1次实际只读进程，因额度错误退出1；原用户任务与同轮次回复已保存，真实界面和磁盘都显示挂起（reason=quota），隔离测试项目无新增文件；无自动重试或另付费 API 回退。这验证了错误路径，不是正向回复通过；涉及 Codex 的10条有向协作未启动。隔离订阅 QA 父进程可移除单个继承的 Google Cloud 项目环境变量，不改全局环境、不增加付费 API；无模型调用的系统/契约测试不混计为真实模型。
+实际模型验收在同源隔离原生 QA 包中运行，有独立派发预算与实际进程记录，不是生产安装包字节级 E2E。先前构建的五家单次严格通过；20条有向链各三次实际调用，真实内容、原任务回执和落盘通过，60次进程退出0。其中10条逐字符格式完全正确，其余10条仅多一个 ASCII 空格，保留严格 PARTIAL 记录；另行打开真实 WKWebView 历史验证持久内容正确。真实独立并发测试20断言通过：两个实际进程启动相隔124ms，两者同时活动时 UI 仅定向停止 MiniMax，退出15，Antigravity 仍正常返回精确内容并保存在原任务。Codex 在最终源 eed49473 于 2026-12-29 02:33（UTC+8）启动1次实际只读进程，因额度错误退出1；原用户任务与同轮次回复已保存，真实界面和磁盘都显示挂起（reason=quota），隔离测试项目无新增文件；无自动重试或另付费 API 回退。这验证了错误路径，不是正向回复通过；涉及 Codex 的10条有向协作未启动。隔离订阅 QA 父进程可移除单个继承的 Google Cloud 项目环境变量，不改全局环境、不增加付费 API；无模型调用的系统/契约测试不混计为真实模型。
 
 Live inference ran in a same-source isolated native QA bundle with an independent dispatch budget and actual process records, not byte-identical E2E of the installed production app. Five single calls strictly passed. Each of 20 directed chains used three actual calls: content, original-turn receipts and persistence passed, with 60 process exits 0. Ten outputs matched exactly; ten had one extra ASCII space and remain strict PARTIAL, with separately reopened actual WKWebView histories verifying persisted content. Real independent concurrency passed 20 checks: two native starts 124ms apart; the UI stopped only MiniMax while both were active (exit 15); Antigravity completed its exact answer and persisted to the original task. On final source eed49473 at 02:33 (UTC+8) on 2026-12-29, one actual read-only Codex process started and exited 1 with a quota error. The original user task and same-turn reply persisted; both the actual UI and disk showed the task paused (reason=quota), with no files added to the isolated test project, automatic retry or separate metered API fallback. This verifies the failure path, not a successful response; the ten directed chains involving Codex were not started. The isolated QA parent may remove one inherited Google Cloud project environment variable without changing global settings or adding a metered API; local system and deterministic checks are not counted as live inference.
 

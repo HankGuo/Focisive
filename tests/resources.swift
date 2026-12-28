@@ -22,21 +22,37 @@ import Darwin
         let fix=bin.appendingPathComponent("fixture")
         let script=#"""
         #!/bin/bash
+        reply() {
+          printf '{"type":"item.completed","item":{"type":"agent_message","text":"%s"}}\n{"type":"turn.completed"}\n' "$1"
+        }
         case "$*" in
           *parent*|*closing*|*early*)
             id=${!#}
             echo $$ > "$id.pid"
             /bin/bash -c 'trap "" TERM HUP; echo $$ > "$1.child"; exec /bin/sleep 24' _ "$id" &
-            if [[ "$id" == early ]]; then while [[ ! -s early.child ]];do sleep 0.01;done;echo reply; exit 0;fi
+            if [[ "$id" == early ]]; then while [[ ! -s early.child ]];do sleep 0.01;done;reply ok; exit 0;fi
             if [[ "$id" == closing ]]; then trap "" TERM;fi
             wait;;
           *huge*) exec /usr/bin/yes xxxxxxxxxx;;
           *noisy*) exec /usr/bin/yes xxxxxxx >&2;;
           *die*) exit 42;;
-          *hold*) exec /bin/sleep 0.25;;
-          *args*) printf "%s\n" "$@";;
+          *hold*) /bin/sleep 0.25; reply ok;;
+          *args-*)
+            model= effort= previous=
+            for arg in "$@"; do
+              [[ "$previous" == --model ]] && model="$arg"
+              [[ "$previous" == --effort ]] && effort="$arg"
+              previous="$arg"
+            done
+            text="$model|$effort"
+            case "$*" in
+              *args-codex*) reply "$text";;
+              *args-kimi*) printf '{"role":"assistant","content":"%s"}\n{"role":"meta","type":"session.resume_hint","session_id":"fixture"}\n' "$text";;
+              *args-mcode*) printf '{"type":"exec.result","status":"succeeded","schemaVersion":1,"runId":"r","sessionId":"s","turnId":"t","durationMs":1,"output":"%s"}\n' "$text";;
+              *) printf '{"type":"result","result":"%s"}\n' "$text";;
+            esac;;
           *jsoncase*) printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"final"}}' '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":8,"output_tokens":3}}';;
-          *) echo reply;;
+          *) reply ok;;
         esac
         """#
         try script.write(to:fix,atomically:true,encoding:.utf8)
@@ -47,16 +63,16 @@ import Darwin
             if results[id] != nil {check(false,"only one completion for "+id)}
             results[id]=(ok,text,meta)
         }
-        func call(_ id:String,_ p:String){runner.run(id,"codex",p,dir)}
+        func call(_ id:String,_ p:String){runner.run(id,"codex",p,dir,readOnly:!["early","parent","closing"].contains(p))}
         func done(_ id:String){awaitCondition("returned "+id){results[id] != nil}}
         call("normal","jsoncase");done("normal")
         check(results["normal"]?.1=="final" && results["normal"]?.2["tokens"]==nil,"JSONL, no per-message token ledger")
         for id in agentIDs {
             let effort=id=="kimi" ? "":"high"
-            runner.run(id,id,"args",dir,model:"unit-test/model",effort:effort)
+            runner.run(id,id,"args-"+id,dir,model:"unit-test/model",effort:effort)
             done(id)
             let args=results[id]?.1 ?? ""
-            check(args.contains("--model\nunit-test/model") && args.contains("--effort\nhigh")==(!effort.isEmpty),"per-run arguments "+id)
+            check(results[id]?.0==true && args=="unit-test/model|"+effort,"per-run arguments "+id)
         }
         runner.run("unsafe","codex","args",dir,model:"--bad")
         runner.run("effort","kimi","args",dir,effort:"high")

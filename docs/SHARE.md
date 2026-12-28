@@ -1,8 +1,8 @@
 # 定焦 Focisive · 发布文案 / Launch copy
 
-> **使用说明（不随文发布）**：以下是分别可复制的中英文发布稿。0.1.4 个人早期 beta，不是全平台兼容承诺。配图是项目自有标识的协作概念图，非产品截图；可另附实际历史界面录屏。
+> **使用说明（不随文发布）**：以下是分别可复制的中英文发布稿。0.1.4 个人早期 beta，不是全平台兼容承诺。配图是项目自有标识的协作概念图，非产品截图；录屏和截图使用模拟回信。
 >
-> **Release note (not for posting):** Copy either language. 0.1.4 is an early personal beta, not a compatibility guarantee. The share card uses our own mark and illustrates the concept, not a product screenshot; an actual historical UI recording is also available.
+> **Release note (not for posting):** Copy either language. 0.1.4 is an early personal beta, not a compatibility guarantee. The share card uses our own mark and illustrates the concept, not a product screenshot; the recording and screenshot use simulated replies.
 
 ## 1. X / Twitter
 
@@ -142,14 +142,12 @@ I'm HANK. Focisive is a small Mac app I built for myself and anyone tired of swi
 
 https://github.com/HankGuo/Focisive
 
-配图建议：使用 `docs/share-card.png`（1200 × 630；项目自有标识、协作概念图，非产品截图）。不附带含真实账户、额度、聊天、目录或未经确认可公开的厂商标识的截图。
+[分享卡片 / Share card](share-card.png) · 1200 × 630 · Focisive 自有图形和文字。
 
-Suggested image: `docs/share-card.png` (1200 × 630, original project mark; concept illustration, not a product screenshot). Do not attach screenshots exposing actual accounts, usage, conversations, directories or third-party marks not cleared for public use.
+[界面截图 / Screenshot](images/focisive-overview.png) · 展开协作记录，查看 Kimi 和 Claude Code 的两条示例建议。
 
-也可附实际界面图 `docs/images/focisive-overview.png`：实际 0.1.2 隔离界面、厂商识别图标、Codex 只读草稿及明确选择的 Kimi 参与者。草稿未发送。不是新模型调用或真实跨厂商完成证明。
+**[X 用操作录屏 / Download the MP4](images/focisive-demo.mp4)** · 约 23 秒，1920 × 1080，H.264，无声。0.1.4 实际 WKWebView 界面，展示点名、授权、切换和回看。演示包拦截模型请求，回信采用合成数据。
 
-Optional actual interface: `docs/images/focisive-overview.png`. Actual isolated 0.1.2 UI, provider identifiers, Codex read-only draft and explicitly selected Kimi recipient; the draft is unsent. Not new inference or evidence of cross-provider task completion.
-
-**X 推荐直接上传录屏 / Recommended X attachment:** [focisive-demo.mp4](images/focisive-demo.mp4)（43 秒，1600 × 900，可原文件上传；真实 0.1.2 界面录制，展示此前已验证的 Antigravity 回复、伙伴切换和未发送草稿，非新的推理或跨厂商闭环）. [封面 / Poster](images/focisive-demo-poster.png) · [GIF preview](images/focisive-demo.gif).
+The recording shows the 0.1.4 native interface with simulated replies. No model request was sent. Keep the on-screen disclosure visible when sharing.
 
 **拟发布文案，未代发 / Draft copy only. Not posted.**

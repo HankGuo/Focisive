@@ -37,11 +37,13 @@ jobs:
         run: |
           bash tests/check.sh parser
           bash tests/check.sh policy
+          bash tests/check.sh logic
           bash tests/check.sh session
       - name: Actual local native process and filesystem boundary
         run: |
           bash tests/check.sh security
           bash tests/check.sh lifecycle
+          bash tests/check.sh fixtures
       - name: Provider artwork, arm64 bundle and local signature
         run: bash tests/check.sh build
       # No model/provider commands, quota checks, secrets or live account access.

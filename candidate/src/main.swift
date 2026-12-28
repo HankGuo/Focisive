@@ -262,8 +262,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMes
                 historyLoaded=false
                 if fm.fileExists(atPath:history.path) {
                     let data=try Data(contentsOf:history)
-                    guard let decoded=try JSONSerialization.jsonObject(with:data) as? [String:Any] else{throw CocoaError(.fileReadCorruptFile)}
-                    state=decoded
+                    state=try HistoryStore.decode(data)
                 }
                 for chat in state["chats"] as? [[String:Any]] ?? [] {
                     if let key=chat["id"] as? String,valid(key),let path=chat["project"] as? String,let approved=approvedDirectory(path) { projects[key]=approved.path;allowed.insert(approved.path) }
