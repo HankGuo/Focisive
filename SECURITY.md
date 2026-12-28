@@ -2,9 +2,9 @@
 
 ## Supported version / 支持版本
 
-This is a personal macOS beta. Report issues against the latest published version (currently the 0.1.2 source line). Earlier private prototypes receive no maintenance commitment. This is not a certified sandbox or an enterprise security product.
+This is a personal macOS beta. Report issues against the latest published version (currently the 0.1.4 source line). Earlier private prototypes receive no maintenance commitment. This is not a certified sandbox or an enterprise security product.
 
-这是面向个人的 macOS Beta。请以最新公开版本（目前为 0.1.2 源码系列）为报告对象；历史原型无维护承诺。本项目不是经过认证的沙箱或企业安全产品。
+这是面向个人的 macOS Beta。请以最新公开版本（目前为 0.1.4 源码系列）为报告对象；历史原型无维护承诺。本项目不是经过认证的沙箱或企业安全产品。
 
 ## Reporting / 报告问题
 

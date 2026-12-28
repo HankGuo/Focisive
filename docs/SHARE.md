@@ -1,8 +1,8 @@
 # 定焦 Focisive · 发布文案 / Launch copy
 
-> **使用说明（不随文发布）**：以下中英文是分别可复制的发布稿。GitHub 链接指向此前公开仓库。本机同源修复构建尚未公开推送；以下长文提及最新本机结果时明确区分，不代表链接所指源码已更新。0.1.3 是个人早期 beta，不是全平台兼容承诺。配图 `docs/share-card.png` 仅使用项目自有标识，是协作概念图，不是产品截图；另可搭配首页的架构图、协作图与实际演示视频。
+> **使用说明（不随文发布）**：以下是分别可复制的中英文发布稿。0.1.4 个人早期 beta，不是全平台兼容承诺。配图是项目自有标识的协作概念图，非产品截图；可另附实际历史界面录屏。
 >
-> **Release note (not for posting):** Copy either language as appropriate. The link points to the earlier public repository. The local same-source fix build has not been publicly pushed; the long-form copy distinguishes its latest local evidence from the public source. 0.1.3 is an early personal beta, not a compatibility guarantee. The share card, architecture and workflow images can accompany the demo. The card uses our own mark and illustrates the concept; it is not a product screenshot.
+> **Release note (not for posting):** Copy either language. 0.1.4 is an early personal beta, not a compatibility guarantee. The share card uses our own mark and illustrates the concept, not a product screenshot; an actual historical UI recording is also available.
 
 ## 1. X / Twitter
 
@@ -47,7 +47,7 @@ https://github.com/HankGuo/Focisive
 
 这不是要取代各家的 IDE 或原生客户端，也不是做企业级工作流。现阶段只为 Apple Silicon Mac 和个人使用设计，先不做云端、Intel 和企业版本。
 
-0.1.3 仍是早期 beta。此前构建真实验证过 Codex 耗尽挂起、恢复后手动重试完成，以及一次 Agy→Codex→Agy 真实依赖调用和原生续接。我的本机同源修复构建还独立测试了 Codex 单次响应、Agy 和 Codex 两个真实任务并行，定向取消 Codex、Agy 正常完成；这份修复源码尚未推送到公开 GitHub。其他四家正向推理以及当前源码的依赖链、恢复仍待复验。计费跟随各厂商，未知不表示免费；应用不是完全隔离的安全沙箱，请先用非敏感项目。
+0.1.4 仍是早期 beta。我的 Mac 实测五家 CLI 单次严格通过，五家之间20条真实有向协作内容、回执、持久化正确，其中10条逐字符格式通过、10条仅多一个空格。并且两个独立真实任务并行时，只停止 MiniMax，Antigravity 继续完成。Codex 在此次开发周期早一候选版实际额度耗尽，任务已保存并挂起；最终源尚未重测；此前正向、原任务恢复及原生续接是历史记录。计费跟随原厂，未知不代表免费；请先用非敏感工程试用。
 
 为什么叫定焦？是因为我更希望 AI 把事情推着走，而不是逼我把注意力切成六份。
 
@@ -86,7 +86,7 @@ Focisive uses the local CLIs you install and sign in to yourself. Your subscript
 
 It isn't meant to replace anyone's IDE or native client, and it isn't an enterprise workflow platform. It's currently designed for personal use on Apple Silicon Macs. Cloud agents, Intel and enterprise deployment are deferred.
 
-0.1.3 is an early beta. Earlier builds verified a real exhausted Codex task, manual recovery after refill and one real dependent Agy→Codex→Agy round trip with native continuation. My local same-source fix build also independently verified a single Codex response and two real Agy/Codex tasks running in parallel, stopping Codex while Agy completed. That fix source has not yet been pushed to public GitHub. Positive inference for the other four providers and current-source revalidation of the dependent chain and refill remain outstanding. Billing follows providers; unknown does not mean free. This app is not a fully isolated security sandbox. Use a non-sensitive test project.
+0.1.4 remains an early beta. On my Mac, five CLI single runs passed strictly. Twenty directed live collaboration chains carried content, receipts and persistence correctly; ten matched the exact format, ten differed by one space. Two independent live tasks also overlapped; MiniMax alone was cancelled while Antigravity completed. Codex hit its allowance limit and paused with its task preserved on an earlier 0.1.4 candidate; it was not rerun on the final source. Earlier successful inference, refill and native continuation are historical evidence. Billing follows each CLI; unknown does not mean free. Start with a non-sensitive project.
 
 I call it Focisive because I'd rather have my AI tools move the work forward than force me to split my attention six ways.
 
@@ -122,11 +122,11 @@ HANK
 
 **标题：** 不换模型，不增加一份 AI 订阅：我想做个更轻的协作入口
 
-**短介绍：** 沿用本机 CLI 和各厂商订阅，在同一个任务区查看进度和结果。额度、身份、可能计费分别核对，不把未知当免费。个人早期 beta，欢迎参与测试。
+**短介绍：** 沿用本机 CLI 和各厂商订阅，在同一个任务区查看进度和结果。额度可选查看，查询不到也不拦截使用；计费跟随原有 CLI，未知不代表免费。个人早期 beta，欢迎参与测试。
 
 **Headline:** Keep your AI models and subscriptions. Change the way you work with them.
 
-**Blurb:** Use your locally installed CLIs, with tasks and results in one place. Usage, account state and potential charges are checked rather than assumed. Early personal beta; test feedback welcome.
+**Blurb:** Use your locally installed CLIs, with tasks and results in one place. Quota lookup is optional; billing follows your existing CLI, and unknown never means free. Early personal beta; test feedback welcome.
 
 ## 4. 30 秒项目自我介绍 / 30-second pitch
 

@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import CryptoKit
+import CoreFoundation
 
 let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser
@@ -99,6 +100,42 @@ func quotaFailure(_ body:String,_ stderr:String,failed:Bool,machineError:Bool=fa
     let pattern=#"(?im)^\s*(?:\[error\]\s*|error\s*[:：-]\s*|(?:request|api|http)\s+(?:failed|error)\s*[:：-]\s*)?(?:(?:HTTP(?:/\d(?:\.\d)?)?\s+|status(?: code)?\s*[:=]\s*|code\s*[:=]\s*)?429\b|RESOURCE_EXHAUSTED\b|rate[ _-]?limit(?:ed|[ _-]reached|[ _-]exceeded)\b|too many requests\b|quota[ _-]exceeded\b|insufficient[ _-]quota\b|usage[ _-]limit[ _-](?:reached|exceeded)\b|you.ve hit your usage limit\b|额度已用尽|余额不足|请求频率超限)"#
     return body.range(of:pattern,options:.regularExpression) != nil || stderr.range(of:pattern,options:.regularExpression) != nil
 }
+// A provider can fail before its first machine event. Never show raw stderr
+// (it can contain local paths, request URLs or credentials). Classify only
+// recognized errors, retain the actual process exit code, and stay failed.
+func genericCLIReplyFailure(_ body:String)->Bool {
+    if body.isEmpty{return true}
+    return [
+        "未收到结构化 CLI 最终回复","未收到完整的最终回复","无法解析 CLI 结果",
+        "没有收到 CLI 最终回复","Kimi CLI 未返回完整结构化结果",
+        "Kimi CLI 没有确认完整最终回复","Kimi CLI 没有完整结束标记",
+        "Kimi CLI 报告执行错误","MiniMax CLI 未返回完整 exec.result 终态",
+        "Codex 没有返回完整结果"
+    ].contains(where:{body.hasPrefix($0)})
+}
+func safeCLIExitDiagnostic(_ stderr:String,exitCode:Int32)->String {
+    let evidence=String(stderr.suffix(16000)).lowercased()
+    func matches(_ pattern:String)->Bool {evidence.range(of:pattern,options:.regularExpression) != nil}
+    let category:String
+    if evidence.contains("could not locate the bindings file") && evidence.contains("better_sqlite3.node") {
+        category="CLI 本机 SQLite 原生依赖缺失，请修复原 CLI 安装。"
+    } else if matches(#"current_local_runtime_v2_migration_failed|sqlite_cantopen|sqlite_corrupt|sqlite_busy|database is locked|unable to open database file"#) {
+        category="CLI 本机运行状态或数据库初始化失败，请先在原 CLI 检查。"
+    } else if matches(#"operation not permitted|permission denied|\b(?:eperm|eacces)\b"#) {
+        category="CLI 报告本机文件权限错误，请先核对原 CLI 和任务权限。"
+    } else if matches(#"\b(?:auth_required|auth_refresh_commit_pending|unauthorized)\b|not logged in|sign in to|http(?:/\d(?:\.\d)?)?\s+401\b"#) {
+        category="CLI 报告认证错误，请在原 CLI 核对登录。"
+    } else if matches(#"(?:selected|requested) model[^\n]{0,150}(?:does not exist|not found|not available|no access|access denied)|model[^\n]{0,100}(?:not accessible|not supported)"#) {
+        category="CLI 报告当前模型不存在或不可访问，请核对已选模型。"
+    } else if matches(#"\b(?:econnrefused|econnreset|enetunreach|ehostunreach|etimedout|enotfound)\b|socket hang up|failed to fetch|network error|certificate verify failed"#) {
+        category="CLI 报告网络连接或证书错误，请检查现有连接。"
+    } else if matches(#"unknown option|unrecognized (?:option|argument)|unexpected argument|invalid option"#) {
+        category="CLI 报告不支持当前命令参数，请核对已安装版本。"
+    } else {
+        category="CLI 未提供可验证的最终结果，原因暂未确认。"
+    }
+    return category+"（退出码 "+String(exitCode)+"）"
+}
 struct Reply {
     var body=""
     var failed=false
@@ -106,6 +143,53 @@ struct Reply {
     static func parse(_ data:Data,_ agent:String)->Reply {
         let raw=String(decoding:data,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
         var reply=Reply()
+        if agent=="kimi" {
+            var answer:String?, ended=false, sawVersion=false, sawActivity=false
+            // JSONL separators are ASCII LF; preserve Unicode line separators
+            // that may occur inside a provider's JSON string content.
+            for line in data.split(separator:10) {
+                guard !ended,
+                      let e=(try? JSONSerialization.jsonObject(with:Data(line))) as? Fields else {
+                    return Reply(body:"Kimi CLI 未返回完整结构化结果，请核对后重试。",failed:true)
+                }
+                let role=e["role"] as? String ?? "", type=e["type"] as? String ?? ""
+                if type=="error" {
+                    var failure=Reply(body:"Kimi CLI 报告执行错误，请核对登录或任务状态。",failed:true)
+                    if quotaMachineError(e){failure.stats["quotaError"]=true;failure.body="Kimi CLI 报告额度不足或限流。"}
+                    return failure
+                }
+                switch role {
+                case "meta":
+                    if type=="system.version" {
+                        guard !sawVersion,!sawActivity,e["version"] is String else{return Reply(body:"Kimi CLI 版本元数据无效。",failed:true)}
+                        sawVersion=true
+                    } else if type=="turn.step.retrying" {
+                        // A later retry is not success evidence for earlier output.
+                        sawActivity=true;answer=nil
+                    } else if type=="session.resume_hint" {
+                        guard let session=e["session_id"] as? String,
+                              session.range(of:#"\A[A-Za-z0-9_-]{1,160}\z"#,options:.regularExpression) != nil,
+                              answer != nil else {return Reply(body:"Kimi CLI 没有确认完整最终回复。",failed:true)}
+                        ended=true
+                    } else {return Reply(body:"Kimi CLI 返回未知的结构化事件，请核对版本。",failed:true)}
+                case "assistant":
+                    sawActivity=true
+                    if let calls=e["tool_calls"] {
+                        guard let toolCalls=calls as? [Fields],!toolCalls.isEmpty else{return Reply(body:"Kimi CLI 工具调用记录无效。",failed:true)}
+                        answer=nil // An intermediate tool intent is not a final reply.
+                    } else {
+                        guard let content=e["content"] as? String,!content.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return Reply(body:"Kimi CLI 没有返回有效的助手正文。",failed:true)}
+                        answer=content
+                    }
+                case "tool":
+                    guard e["tool_call_id"] is String else{return Reply(body:"Kimi CLI 工具结果记录无效。",failed:true)}
+                    sawActivity=true;answer=nil
+                default:return Reply(body:"Kimi CLI 返回未知格式，未确认任务完成。",failed:true)
+                }
+            }
+            guard ended,let answer=answer else{return Reply(body:"Kimi CLI 没有完整结束标记，请核对任务状态。",failed:true)}
+            return Reply(body:answer)
+        }
         if agent=="codex" {
             var events=false, end=false, error=""
             for row in data.split(separator:10) {
@@ -132,10 +216,27 @@ struct Reply {
             let event=(value as? Fields) ?? (value as? [Fields])?.last(where:{$0["type"] as? String=="result"})
             guard let e=event else{return Reply(body:"未收到完整的最终回复，请检查 CLI 输出格式。",failed:true)}
             let status=(e["status"] as? String ?? "").lowercased()
+            if agent=="mcode" {
+                guard e["type"] as? String=="exec.result",
+                      let version=e["schemaVersion"] as? NSNumber,
+                      CFGetTypeID(version) != CFBooleanGetTypeID(),version.doubleValue==1,
+                      let runID=e["runId"] as? String,!runID.isEmpty,
+                      let sessionID=e["sessionId"] as? String,!sessionID.isEmpty,
+                      let turnID=e["turnId"] as? String,!turnID.isEmpty,
+                      let duration=e["durationMs"] as? NSNumber,
+                      CFGetTypeID(duration) != CFBooleanGetTypeID(),duration.doubleValue.isFinite,duration.doubleValue>=0 else {
+                    return Reply(body:"MiniMax CLI 未返回完整 exec.result 终态。",failed:true)
+                }
+                if status=="succeeded" {
+                    guard e["error"]==nil,let output=e["output"] as? String,!output.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {
+                        return Reply(body:"MiniMax CLI 成功终态缺少有效正文。",failed:true)
+                    }
+                }
+            }
             let explicitQuota=quotaMachineError(e)
-            reply.failed=(e["is_error"] as? Bool == true) || ["failed","error","cancelled","timeout","timed_out","aborted"].contains(status) || explicitQuota
+            reply.failed=(e["is_error"] as? Bool == true) || ["failed","error","cancelled","timeout","timed_out","aborted"].contains(status) || explicitQuota || (agent=="mcode" && status != "succeeded")
             if explicitQuota{reply.stats["quotaError"]=true}
-            reply.body=(e["result"] ?? e["response"] ?? e["output"] ?? e["error"]) as? String ?? ""
+            reply.body=(agent=="mcode" ? e["output"] : (e["result"] ?? e["response"] ?? e["output"] ?? e["error"])) as? String ?? ""
             if reply.body.isEmpty {reply.failed=true;reply.body=(e["error"] as? Fields)?["message"] as? String ?? "没有收到 CLI 最终回复。"}
             if let usage=e["modelUsage"] as? Fields,usage.count==1,let id=usage.keys.first,cleanModel(id) {reply.stats["actual"]=id}
             if let m=e["model"] as? Fields,let id=m["modelId"] as? String,cleanModel(id){reply.stats["actual"]=id}
@@ -144,12 +245,7 @@ struct Reply {
         if agent != "kimi" && (raw.hasPrefix("{") || raw.hasPrefix("[{")) {
             return Reply(body:"无法解析 CLI 结果，请先检查进度再重试。",failed:true)
         }
-        guard agent=="kimi" else {return Reply(body:"未收到结构化 CLI 最终回复；请先在原 CLI 核对登录、版本和已执行操作。",failed:true)}
-        if raw.range(of:#"(?im)^\s*(?:error\s*[:：]|please (?:sign|log) in\b|not logged in\b|authentication failed\b|usage:\s*kimi\b|trust this (?:folder|project)\b)"#,options:.regularExpression) != nil {
-            return Reply(body:"CLI 未确认返回模型回复，请核对登录或信任状态。",failed:true)
-        }
-        reply.body=raw
-        return reply
+        return Reply(body:"未收到结构化 CLI 最终回复；请先在原 CLI 核对登录、版本和已执行操作。",failed:true)
     }
 }
 func clippedBody(_ s:String)->String {
@@ -328,8 +424,10 @@ struct LaunchIsolation {
     ]
     private static let stateFiles:[String:[String]]=[
         "agy":[".gemini/state.json",".gemini/projects.json",".gemini/installation_id",".gemini/antigravity-cli/cli.log",".gemini/antigravity-cli/history.jsonl",".gemini/antigravity-cli/conversation_summaries.db",".gemini/antigravity-cli/conversation_summaries.db-shm",".gemini/antigravity-cli/conversation_summaries.db-wal",".gemini/antigravity-cli/last_check.timestamp",".gemini/antigravity-cli/installation_id",".gemini/antigravity-cli/antigravity_state.pbtxt"],
-        "kimi":[".kimi-code/device_id",".kimi-code/projects.json",".kimi-code/workspaces.json",".kimi-code/.projects-write-lock",".kimi-code/session_index.jsonl",".kimi-code/feedback-survey-state.json"],
-        "mcode":[".minimax/.config-state.json",".minimax/model-cache.json",".minimax/business-telemetry.identity.json"],
+        // Kimi uses proper-lockfile: exact empty directory for mkdir/mtime/rmdir, never its parent.
+        "kimi":[".kimi-code/device_id",".kimi-code/projects.json",".kimi-code/workspaces.json",".kimi-code/.projects-write-lock",".kimi-code/.projects-write-lock.lock",".kimi-code/oauth/kimi-code",".kimi-code/oauth/kimi-code.lock",".kimi-code/session_index.jsonl",".kimi-code/feedback-survey-state.json"],
+        // MCode 0.9.2 legacy state and exact regional auth; v2 is scoped below.
+        "mcode":[".minimax/.config-state.json",".minimax/model-cache.json",".minimax/business-telemetry.identity.json",".minimax/auth/auth.lock",".minimax/auth/auth.lock.lock",".minimax/auth/prod/cn/mcode-public/auth.lock",".minimax/auth/prod/cn/mcode-public/auth.lock.lock",".minimax/auth/auth-state.json",".minimax/auth/prod/cn/mcode-public/auth-state.json",".minimax/auth/prod/cn/mcode-public/auth.json",".minimax/auth/prod/cn/mcode-public/refresh/auth.json"],
         "claude":[".claude/history.jsonl",".claude/stats-cache.json",".claude/.last-cleanup",".claude/.last-update-result.json"],
         "codebuddy":[".codebuddy/history.jsonl",".codebuddy/user-state.json",".codebuddy/storage.json",".codebuddy/device-id",".codebuddy/device-id.machine"]
     ]
@@ -350,19 +448,223 @@ struct LaunchIsolation {
             let path=(canonicalHome as NSString).appendingPathComponent(relative)
             // Never follow a cache symlink into a different project or directory.
             guard path.hasPrefix(canonicalHome+"/"),kernelPath(path)==path else{return}
+            if agent=="mcode",relative.hasPrefix(".minimax/auth/") {
+                // Exact native runtime state files and OAuth coordination locks
+                // only. Own, fixed regional refresh transaction is authorized; no alias paths.
+                let wantsDirectory=relative.hasSuffix("/auth.lock.lock")
+                var info=stat()
+                if lstat(path,&info)==0 {
+                    if wantsDirectory {
+                        guard (info.st_mode & S_IFMT)==S_IFDIR else{return}
+                    } else {
+                        guard (info.st_mode & S_IFMT)==S_IFREG,info.st_nlink==1 else{return}
+                    }
+                }
+            }
             allow.append("("+(subtree ? "subpath":"literal")+" "+param(path)+")")
         }
         for path in Self.cacheDirectories[agent] ?? [] {providerRule(path,true)}
         for path in Self.stateFiles[agent] ?? [] {providerRule(path,false)}
+        // Kimi's real registry writer creates projects.json.tmp.<pid>.<8hex>
+        // then renames it over the existing projects.json. Do not grant root
+        // directory writes or any credential/configuration wildcard.
+        var modeOnly=[String](),createOnly=[String](),linkOnly=[String]()
+        func exactDirectory(_ relative:String)->String? {
+            let path=(canonicalHome as NSString).appendingPathComponent(relative)
+            guard kernelPath(path)==path else{return nil}
+            var info=stat()
+            if lstat(path,&info)==0,(info.st_mode & S_IFMT) != S_IFDIR{return nil}
+            return path
+        }
+        func pathRegex(_ root:String,_ suffix:String)->String {
+            let pattern="^"+NSRegularExpression.escapedPattern(for:root+"/")+suffix+"$"
+            let escaped=pattern.replacingOccurrences(of:"\\",with:"\\\\").replacingOccurrences(of:"\"",with:"\\\"")
+            return "(regex \""+escaped+"\")"
+        }
+        func checkManaged(_ root:String,_ components:[String],_ leafPattern:String) throws {
+            guard fm.fileExists(atPath:root) else{return}
+            guard let names=try? fm.contentsOfDirectory(atPath:root) else{throw CocoaError(.fileWriteNoPermission)}
+            let pattern=components.first ?? leafPattern
+            for leaf in names where leaf.range(of:"^"+pattern+"$",options:[.regularExpression,.caseInsensitive]) != nil {
+                let path=(root as NSString).appendingPathComponent(leaf)
+                var info=stat()
+                guard lstat(path,&info)==0,kernelPath(path)==path else{throw CocoaError(.fileWriteNoPermission)}
+                if components.isEmpty {
+                    guard (info.st_mode & S_IFMT)==S_IFREG,info.st_nlink==1 else{throw CocoaError(.fileWriteNoPermission)}
+                } else {
+                    guard (info.st_mode & S_IFMT)==S_IFDIR else{throw CocoaError(.fileWriteNoPermission)}
+                    try checkManaged(path,Array(components.dropFirst()),leafPattern)
+                }
+            }
+        }
+        // Own runtime state is a named scope, never the full provider
+        // home or arbitrary configuration. Check metadata only, with a
+        // bounded scan; links/special files or incomplete checks fail closed.
+        let runtimeDeadline=ProcessInfo.processInfo.systemUptime+2
+        var runtimeEntries=0
+        func checkRuntimeTree(_ path:String) throws {
+            guard fm.fileExists(atPath:path) else{return}
+            var inaccessible=false
+            guard let entries=fm.enumerator(at:URL(fileURLWithPath:path),includingPropertiesForKeys:nil,options:[],errorHandler:{_,_ in inaccessible=true;return false}) else{throw CocoaError(.fileWriteNoPermission)}
+            for case let item as URL in entries {
+                runtimeEntries+=1
+                guard runtimeEntries<=150000,ProcessInfo.processInfo.systemUptime<runtimeDeadline else{throw CocoaError(.fileWriteNoPermission)}
+                var info=stat()
+                guard lstat(item.path,&info)==0 else{throw CocoaError(.fileWriteNoPermission)}
+                let kind=info.st_mode & S_IFMT
+                guard kind==S_IFDIR || (kind==S_IFREG && info.st_nlink==1) else{throw CocoaError(.fileWriteNoPermission)}
+            }
+            guard !inaccessible else{throw CocoaError(.fileWriteNoPermission)}
+        }
+        if agent=="kimi" {
+            let root=(canonicalHome as NSString).appendingPathComponent(".kimi-code")
+            if kernelPath(root)==root {
+                let leafPattern=#"^projects\.json\.tmp\.[0-9]+\.[0-9a-f]{8}$"#
+                // The kernel sandbox matches paths, not inode identities.
+                // Fail closed on preexisting aliases before authorizing the
+                // tiny filename family. No account data or file content read.
+                if fm.fileExists(atPath:root) {
+                    guard let names=try? fm.contentsOfDirectory(atPath:root) else {
+                        try? fm.removeItem(at:temporary);throw CocoaError(.fileWriteNoPermission)
+                    }
+                    for leaf in names where leaf.range(of:leafPattern,options:[.regularExpression,.caseInsensitive]) != nil {
+                        let path=(root as NSString).appendingPathComponent(leaf)
+                        var info=stat()
+                        if lstat(path,&info) != 0 || (info.st_mode & S_IFMT)==S_IFLNK ||
+                           ((info.st_mode & S_IFMT)==S_IFREG && info.st_nlink>1) {
+                            try? fm.removeItem(at:temporary);throw CocoaError(.fileWriteNoPermission)
+                        }
+                    }
+                }
+                let exact=NSRegularExpression.escapedPattern(for:root+"/projects.json.tmp.")
+                let pattern="^"+exact+"[0-9]+\\."+String(repeating:"[0-9a-f]",count:8)+"$"
+                // Escape the regular expression for the seatbelt string literal.
+                let escaped=pattern.replacingOccurrences(of:"\\",with:"\\\\").replacingOccurrences(of:"\"",with:"\\\"")
+                allow.append("(regex \""+escaped+"\")")
+            }
+        }
+        if agent=="kimi" {
+            do {
+                // Official FileTokenStorage only writes its own Plan token:
+                // fixed name, private directory chmod, tmp.<pid>.<8hex>,
+                // fsync then rename. Never authorize other credential files.
+                guard let credentials=exactDirectory(".kimi-code/credentials"),
+                      let sessions=exactDirectory(".kimi-code/locks/sessions") else{throw CocoaError(.fileWriteNoPermission)}
+                try checkManaged(credentials,[],"kimi-code[.]json")
+                let ownCredential="(literal "+param((credentials as NSString).appendingPathComponent("kimi-code.json"))+")"
+                allow.append(ownCredential)
+                let temporaryCredential="kimi-code[.]json[.]tmp[.][0-9]+[.]"+String(repeating:"[0-9a-f]",count:8)
+                try checkManaged(credentials,[],temporaryCredential)
+                allow.append(pathRegex(credentials,temporaryCredential))
+                let credentialsDir="(literal "+param(credentials)+")"
+                modeOnly.append(credentialsDir);createOnly.append(credentialsDir)
+                // Kimi 2.11.1 SessionLockService uses linkSync for the initial
+                // claim and reclaim guard. The source and target must BOTH be
+                // exact own session lock paths. Other links remain denied.
+                let uuid=[8,4,4,4,12].map{String(repeating:"[0-9a-f]",count:$0)}.joined(separator:"-")
+                let lock="session_"+uuid+"[.]lock"
+                for leaf in [lock,lock+"[.]reclaim"] {
+                    for pattern in [leaf,leaf+"[.]tmp-[0-9]+-"+uuid] {
+                        try checkManaged(sessions,[],pattern)
+                        let rule=pathRegex(sessions,pattern)
+                        allow.append(rule);linkOnly.append(rule)
+                    }
+                }
+            } catch {
+                try? fm.removeItem(at:temporary);throw error
+            }
+        }
+        // MiniMax 0.9.2 declares v2 its managed native runtime root, including
+        // session history, SQLite, migration, caches and observability. Treat
+        // that canonical scope as one contract rather than chasing filenames.
+        // Keep user-managed prompt/dev/import data and unrelated CLI settings
+        // out; authentication is separately bounded to the official namespace.
+        var runtimeExcluded=[String]()
+        if agent=="mcode" {
+            do {
+                guard let v2=exactDirectory(".minimax/v2"),
+                      let bunny=exactDirectory(".minimax/bunny/data"),
+                      let ownHome=exactDirectory(".minimax"),
+                      let shims=exactDirectory(".minimax/shims") else{throw CocoaError(.fileWriteNoPermission)}
+                for directory in [v2,bunny] {
+                    try checkRuntimeTree(directory)
+                    allow.append("(subpath "+param(directory)+")")
+                }
+                for relative in [".minimax/v2/prompts",".minimax/v2/plugin-dev",".minimax/v2/plugin-import"] {
+                    let path=(canonicalHome as NSString).appendingPathComponent(relative)
+                    runtimeExcluded.append(path)
+                }
+                if let parent=exactDirectory(".minimax/bunny"){createOnly.append("(literal "+param(parent)+")")}
+                // Two-end file-link is required by the official publish
+                // implementation for session history (including its probe).
+                // Do not authorize links in the entire v2 tree.
+                if let sessions=exactDirectory(".minimax/v2/sessions"){linkOnly.append("(subpath "+param(sessions)+")")}
+                if let root=exactDirectory(".minimax/v2/migration/manifests") {
+                    let uuid=[8,4,4,4,12].map{String(repeating:"[0-9a-f]",count:$0)}.joined(separator:"-")
+                    for name in ["legacy-custom-agent-identity-reconcile-v1","legacy-agent-bootstrap-import-v1"] {
+                        let leaf=name+"[.]json"
+                        let staged="[.]"+leaf+"[.][0-9]+[.]"+uuid+"[.]publish"
+                        let finalRule="(literal "+param((root as NSString).appendingPathComponent(name+".json"))+")"
+                        linkOnly.append(finalRule);linkOnly.append(pathRegex(root,staged))
+                    }
+                }
+                // Original CLI's own provider config and MCP runtime name
+                // registry (official atomic writers). Focisive never writes
+                // these itself or changes the user's route or account.
+                for file in ["config.yaml","mcp-runtime-names.json"] {
+                    try checkManaged(ownHome,[],NSRegularExpression.escapedPattern(for:file))
+                    allow.append("(literal "+param((ownHome as NSString).appendingPathComponent(file))+")")
+                    guard let lock=exactDirectory(".minimax/"+file+".lock") else{throw CocoaError(.fileWriteNoPermission)}
+                    allow.append("(literal "+param(lock)+")")
+                }
+                let configTemp="[.]config-tmp-"+String(repeating:"[0-9a-f]",count:12)
+                try checkManaged(ownHome,[],configTemp)
+                allow.append(pathRegex(ownHome,configTemp))
+                let mcpTemp="mcp-runtime-names[.]json[.]tmp-"+String(repeating:"[A-Za-z0-9]",count:6)
+                try checkManaged(ownHome,[mcpTemp],"state[.]json")
+                allow.append(pathRegex(ownHome,mcpTemp))
+                allow.append(pathRegex(ownHome,mcpTemp+"/state[.]json"))
+                // The shipped rm shim is maintained by the CLI. Only chmod
+                // that known helper, not its executable data or adjacent files.
+                try checkManaged(shims,[],"rm")
+                modeOnly.append("(literal "+param((shims as NSString).appendingPathComponent("rm"))+")")
+                if let path=exactDirectory(".minimax/integrations/mcode-tools/cn"){modeOnly.append("(literal "+param(path)+")")}
+                // Current official OAuth refresh transaction only: fixed names
+                // + private temp format, never the whole auth tree.
+                let authRoot=".minimax/auth"
+                let namespace=authRoot+"/prod/cn/mcode-public"
+                for relative in [authRoot,authRoot+"/prod",authRoot+"/prod/cn",namespace,namespace+"/refresh"] {
+                    if let dir=exactDirectory(relative) {
+                        let literal="(literal "+param(dir)+")"
+                        modeOnly.append(literal);createOnly.append(literal)
+                    } else {throw CocoaError(.fileWriteNoPermission)}
+                }
+                let authTemp="[.]"+String(repeating:"[0-9a-f]",count:8)+"[.]tmp"
+                for (relative,files) in [(authRoot,["auth-state"]), (namespace,["auth-state","auth"]), (namespace+"/refresh",["auth"])] {
+                    guard let root=exactDirectory(relative) else{throw CocoaError(.fileWriteNoPermission)}
+                    for name in files {
+                        let leafPattern=name+"[.]json"+authTemp
+                        try checkManaged(root,[],leafPattern)
+                        allow.append(pathRegex(root,leafPattern))
+                    }
+                }
+            } catch {
+                try? fm.removeItem(at:temporary);throw error
+            }
+        }
         let scope=project.map{kernelPath($0.path)}
         let scopeParam=scope.map{param($0)}
         if !readOnly,let path=scopeParam {allow.append("(subpath "+path+")")}
         let historyRoots=Array(Set([kernelPath(privateRoot.path)]+ProviderReadBoundary.historyPaths(home:canonicalHome))).sorted()
         let pty=#"(regex "^/dev/(tty|ptmx|ttys[0-9]+)$")"#
         var profile="(version 1)(allow default)(deny appleevent-send)(deny file-link)(deny file-write*)(allow file-write* "+allow.joined(separator:" ").replacingOccurrences(of:"#PTY#",with:pty)+")"
-        if readOnly,let path=scopeParam {profile+="(deny file-write* (subpath "+path+"))"}
+        if !modeOnly.isEmpty {profile+="(allow file-write-mode "+modeOnly.joined(separator:" ")+")"}
+        if !createOnly.isEmpty {profile+="(allow file-write-create "+createOnly.joined(separator:" ")+")"}
+        if !linkOnly.isEmpty {profile+="(allow file-link "+linkOnly.joined(separator:" ")+")"}
+        for path in runtimeExcluded {profile+="(deny file-write* file-link (subpath "+param(path)+"))"}
+        if readOnly,let path=scopeParam {profile+="(deny file-write* file-link (subpath "+path+"))"}
         for history in historyRoots {
-            profile+="(deny file-read-data file-write* (subpath "+param(history)+"))"
+            profile+="(deny file-read-data file-write* file-link (subpath "+param(history)+"))"
         }
         // Only this app's conversation folder and this exact provided image may
         // override the history rule. Previously any selected workspace could.
@@ -378,7 +680,7 @@ struct LaunchIsolation {
         // A provider-owned store can contain its own necessary auth/configuration.
         let sensitive=ProviderReadBoundary.protected(agent:agent,home:canonicalHome)
         for path in sensitive {
-            profile+="(deny file-read-data file-write* (subpath "+param(path)+"))"
+            profile+="(deny file-read-data file-write* file-link (subpath "+param(path)+"))"
         }
         // Agy 1.6.4 uses the standard shared macOS login Keychain for its
         // native account. Genuine usage-only verification returned "sign in"
@@ -511,24 +813,16 @@ final class Runner {
         guard let tools=tools, var exe=tools.entries[agent],fm.isExecutableFile(atPath:exe.path) else {
             reject("未找到可执行的 "+agent+"。请在终端确认后重新检测成员。");return
         }
-        // The UI may explicitly authorize an unverified/metered call; otherwise
-        // the latest native quota proof MUST match the process inputs now.
-        // Recheck original env before any process start, not merely on UI refresh.
+        // Dispatch uses the installed CLI and its user's existing local configuration.
+        // A quota read is advisory, not an admission token. Never synthesize a
+        // different authentication mode or provider endpoint when it is unavailable.
         let originalEnv=ProcessInfo.processInfo.environment
         if agent=="codex",let custom=originalEnv["CODEX_HOME"],!custom.isEmpty,URL(fileURLWithPath:custom).standardizedFileURL.path != home.appendingPathComponent(".codex").path {
             reject("检测到自定义 CODEX_HOME。定焦尚未核实该独立账号路径，不会静默改用默认账号。");return
         }
-        let routeEnv=isolatedEnvironment(originalEnv,agent:agent,paths:tools.environmentPath(agent),temp:URL(fileURLWithPath:"/tmp"))
-        if !billingConsent {
-            guard !BillingRouteBoundary.hasExplicitRoute(routeEnv,agent), !BillingRouteBoundary.hasProjectRouteConfig(agent,folder:folder),
-                  let proof=billingProofs[agent],proof.token==billingToken,
-                  proof.expires>ProcessInfo.processInfo.systemUptime,
-                  BillingRouteBoundary.stamp(agent,exe:exe,environment:routeEnv)==proof.stamp else {
-                billingProofs.removeValue(forKey:agent)
-                onResult(key,false,"实际账号、计费路径或额度核对已变化/无法确认。本次未启动；请刷新额度或重新明确授权可能费用。",["started":false,"reason":"billing"])
-                return
-            }
-        }
+        // Optional quota evidence must not gate the user's direct dispatch.
+        // isolatedEnvironment below still scopes inherited variables to this CLI.
+        // The custom CODEX_HOME guard above still prevents accidental identity substitution.
         var args=[String]()
         let options=(model.isEmpty ? []:["--model",model])+(effort.isEmpty ? []:["--effort",effort])
         switch agent {
@@ -542,7 +836,7 @@ final class Runner {
         case "agy":
             args=options+["--print-timeout",limit,"--output-format","json","-p",prompt]
         case "kimi":
-            args=options+["-p",prompt,"--output-format","text"]
+            args=options+["-p",prompt,"--output-format","stream-json"]
         case "mcode":
             if let fix=tools.wrapper,let node=tools.entries["node"] {
                 exe=node
@@ -635,11 +929,12 @@ final class Runner {
                 let cliFailed=decoded.failed || p.terminationStatus != 0
                 let quota=stdout != nil && stderr != nil && quotaFailure(text,error,failed:cliFailed,machineError:decoded.stats["quotaError"] as? Bool==true)
                 let cliOK=stdout != nil && stderr != nil && !cliFailed && !text.isEmpty
-                var msg=cliOK ? text : String((text.isEmpty ? error : text).suffix(420))
+                var msg=cliOK ? text : String(text.suffix(420))
                 if !cliOK {
-                    if msg.isEmpty {msg="没有收到回复，退出码 \(p.terminationStatus)。"}
+                    if genericCLIReplyFailure(text) || (!error.isEmpty && p.terminationStatus != 0 && !decoded.failed) {
+                        msg=safeCLIExitDiagnostic(error,exitCode:p.terminationStatus)
+                    }
                     if quota {msg="额度不足或被限流，已暂停。恢复后可继续。"}
-                    else if msg.contains("401") || msg.contains("not logged in") {msg="请在原 CLI 中检查登录状态，再重试。"}
                 }
                 let rawResult=(stdout==nil || stderr==nil) ? warning:msg
                 DispatchQueue.main.async {

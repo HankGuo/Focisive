@@ -2,9 +2,9 @@
 
 [返回首页 / Back to README](../README.md) · [设计与边界 / Design](DESIGN.md)
 
-当前记录为 **0.1.3 beta 本机同源修复构建，未公开推送**（2026-12-28，源码指纹 552f18ec…）。以下区分本次真实验收与此前 0.1.2 / 0.1.3 公开构建的历史证据。GitHub 公开仓库仍为此前版本。
+当前记录为 **0.1.4 beta**（2026-12-29，开发者 Mac 同源验收，源码指纹 eed49473…）；以下区分当前真实验收与此前构建的历史证据。
 
-This records the **0.1.3 beta local same-source fix build, not publicly pushed** (2026-12-28, source fingerprint 552f18ec…). The current live checks are distinguished from historical evidence from the earlier 0.1.2 / 0.1.3 builds. The public repository still carries the prior source.
+This records **0.1.4 beta** (2026-12-29, same-source developer Mac verification, fingerprint eed49473…). Current live checks are distinguished from historical evidence.
 
 [完整演示录屏 / Full UI walkthrough (43s MP4)](images/focisive-demo.mp4) · [界面原图 / Actual UI screenshot](images/focisive-overview.png)
 
@@ -48,15 +48,15 @@ This diagram describes the routing design, not a successful cross-provider test.
 
 ### 从源码构建 / Build from source
 
-从 GitHub 获取 [HankGuo/Focisive](https://github.com/HankGuo/Focisive) 的公开源码（不含尚未推送的本机修复）；已经拥有本地修复源码时，直接从构建命令开始。<br>
-Get the public source from [HankGuo/Focisive](https://github.com/HankGuo/Focisive) (not the unpublished local fixes). If you have the local fix checkout, start at the build command.
+从 GitHub 获取 [HankGuo/Focisive](https://github.com/HankGuo/Focisive) 的公开源码，已拥有本地源码时直接从构建命令开始。<br>
+Get the public source from [HankGuo/Focisive](https://github.com/HankGuo/Focisive). If you already have the local checkout, start at the build command.
 
     git clone https://github.com/HankGuo/Focisive.git
     cd Focisive
     # Run in the repository root / 在仓库根目录执行
     bash candidate/build.sh
     bash tests/check.sh verify
-    open build/Focisive-0.1.3.app
+    open build/Focisive-0.1.4.app
 
 构建产物是本机 ad-hoc 签名的版本化应用，并生成源码及二进制指纹；不是经 Apple 公证的公开安装包。如果遇到系统阻止，请先检查源码、来源和系统提示，不要绕过不明签名。Node.js 与 Python 3 用于相关测试；通过已安装 CLI 完成推理，定焦自身不需要额外模型服务。
 
@@ -73,16 +73,21 @@ These are launch-adapter entries present in the source, not endorsements or univ
 
 | CLI | 本机修复构建调用状态 / Local fix-build live status | 额度查询 / Quota lookup |
 | --- | --- | --- |
-| Antigravity (agy) | 本次独立并发中真实返回成功 / Completed during real independent concurrency | 隔离订阅测试环境正额度已验 / Included allowance checked in isolated subscription test environment |
-| Codex (codex) | 本次单次真实只读成功；并发时定向取消 / Single real read-only call completed; targeted stop during concurrency | 默认 ChatGPT 路径正额度已验 / Included ChatGPT allowance checked |
-| Kimi Code (kimi) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 权限阻塞 / Permission blocked |
-| MiniMax Code (mcode) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 未知 / Unknown |
-| Claude Code (claude) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 目录信任阻塞 / Workspace trust blocked |
-| CodeBuddy (codebuddy) | 有启动适配；未跑正向推理 / Adapter present; positive inference unverified | 暂无可信余额查询 / Unsupported trusted quota query |
+| Antigravity (agy) | 单次严格通过 / Strict single-call pass | 此前隔离订阅检查可用 / Prior isolated subscription lookup worked |
+| Codex (codex) | 0.1.4开发周期早一候选版真实额度耗尽并挂起；eed49473未重跑；历史正向通过 / Actual quota pause on an earlier 0.1.4 candidate; not rerun on eed49473; earlier positive pass | 可选 / Optional |
+| Kimi Code (kimi) | 单次严格通过 / Strict single-call pass | 此前查不出 / Previously unavailable |
+| MiniMax Code (mcode) | 原厂安装修复后单次严格通过 / Strict single-call pass after native CLI repair | 此前未知 / Previously unknown |
+| Claude Code (claude) | 明确选择现有可用模型 deepseek-flash 后严格通过；初始默认模型不可访问 / Strict pass using explicitly selected existing deepseek-flash; original default unavailable | 此前查不出 / Previously unavailable |
+| CodeBuddy (codebuddy) | 单次严格通过 / Strict single-call pass | 暂无可信查询 / No trusted lookup |
 
 **关于模型与思考强度：** 定焦能按伙伴保存并传入模型与思考强度请求；实际生效以 CLI/服务商返回为准，选择项不等于服务端已验证的能力。
 
 **Model and reasoning settings:** Focisive can save and send model/effort requests per agent. Actual execution depends on the CLI and provider; a selectable setting is not proof that the provider used it.
+
+### 常见本机问题 / Common local setup issues
+
+- MiniMax Code 0.9.2 需要与实际 Node ABI 兼容的 better-sqlite3 12.11.1 原生依赖。开发者 Mac 曾在原厂终端即出现退出码4、SQLite 原生绑定缺失，并非定焦额度问题。已从 [官方 v12.11.1 发布资产](https://github.com/WiseLibs/better-sqlite3/releases/expanded_assets/v12.11.1) 校验与现有 Node ABI / 架构匹配的二进制，原生内存 SQLite 读写后再用原厂 CLI 实测，恢复正常。其他 Mac 应首先用其实际版本的官方安装、修复流程，不能直接套用该机器的二进制版本。不要清空真实运行数据库或账号目录。
+- On the developer's Mac, MiniMax Code 0.9.2 initially failed even in the original terminal (exit 4, missing SQLite native binding). Matching the installed Node ABI and architecture to [the official better-sqlite3 v12.11.1 release asset](https://github.com/WiseLibs/better-sqlite3/releases/expanded_assets/v12.11.1) and verifying an in-memory SQLite round-trip restored the original CLI. This was an actual installation repair, not a Focisive quota failure. For other Macs, follow the official install or repair procedure appropriate to that version. Do not delete live databases or account directories.
 
 ## 能力验真 / Verification
 
@@ -92,13 +97,13 @@ The table deliberately separates implementation, local behavior, and real-provid
 
 | 功能 / Capability | 本机修复构建证据边界 / Local fix-build evidence |
 | --- | --- |
-| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 本次真实 Codex、Agy 两任务进程交叠，实际定向停止前者，后者正常退出并落盘（20断言）；不证明六家同时可用 / Two real independent processes overlapped; Codex stopped, Agy completed and persisted (20 checks). Not six-provider concurrency |
-| 默认只读、角色授权、原文单独共享 / Read-only defaults, routing and content permissions | 本机策略、系统防护及真实 UI；不构成 DLP / Local policy, OS protection and actual UI; not DLP |
-| 本机 CLI 拉起与文本回复 / Native CLI text response | 本次 Codex 单调用10断言、Agy 在独立双任务中成功；真实主控模型身份未独立认证 / Codex single call (10 checks), Agy completed in independent dual task; service-side model identity was not independently attested |
-| 额度耗尽、停止派发、持久保存 / Exhausted-quota pause and persistence | 0.1.2 实际耗尽时挂起；此前0.1.3实际重置后保留同一任务手动重试成功。本次修复源码尚未再次完成真实耗尽→恢复闭环 / Historical actual exhaustion in 0.1.2 and same-task manual recovery in earlier 0.1.3; this fix build has not re-run the complete live exhaustion-to-refill path |
-| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 旧0.1.3实际 Agy→Codex→Agy 成功；本次策略回归通过，但未重跑这条真实依赖链 / Earlier 0.1.3 live Agy→Codex→Agy passed; current policy regression passed, live dependent chain not repeated |
-| 同任务 Agy 原生会话预览 / Optional same-task Agy native session | 旧0.1.3 实际原生 ID 续接通过，本次确定性契约通过；默认仍为有限的便携上下文 / Earlier 0.1.3 live same-session continuation passed; current deterministic contract passed. Bounded portable context remains default |
-| 写入、取消和恢复 / Writes, cancellation and recovery | 本次真实定向取消、系统边界、整轮项目写锁与重试确认策略及 UI；本版本多厂商真实写入待验 / Current real targeted stop, OS boundaries, turn-scoped write lease and review UI; multi-provider live writes remain unverified |
+| 独立并发任务与跨项目任务区 / Independent tasks and global activity | 本次真实 Agy、MiniMax 两进程交叠，两者同时活动时只停止 MiniMax（退出15），Agy严格通过并落盘（20断言）；不证明六家同时可用 / Current actual Agy and MiniMax processes overlapped; targeted MiniMax stop (exit 15) while both active; Agy exact answer completed and persisted (20 checks). Not six-way concurrency |
+| 默认只读、角色授权、原文单独共享 / Read-only defaults, routing and content permissions | 本机策略、系统防护及实际原生 UI；不构成 DLP / Local policy, OS protection and actual UI; not DLP |
+| 本机 CLI 拉起与文本回复 / Native CLI text response | 当前五家单次严格通过（各10断言），Codex 在早一候选版实际额度错误；未独立认证服务端模型身份 / Five current strict singles (10 assertions each); earlier candidate actual Codex quota error; provider-side model identity not independently attested |
+| 额度耗尽、停止派发、持久保存 / Exhausted-quota pause and persistence | 本开发周期早一候选版 Codex 实际暂停；此前0.1.2/0.1.3真实耗尽与同任务手动恢复。当前恢复后的正向调用待验 / Actual Codex pause on an earlier candidate; prior 0.1.2/0.1.3 actual exhaustion and same-task manual recovery; current post-refill positive remains pending |
+| 伙伴之间结构化转派与回执 / Structured delegation and receipts | 当前五家20/20有向路线实际内容、回执和落盘通过（60次实际退出0）；严格格式10/20通过，另外10条多1个空格，独立原生UI重新打开后内容正确。Codex相关10条因额度未重测 / Current five providers: 20/20 directed live content, receipts and persistence (60 process exits 0); 10/20 exact formatting, 10 one-extra-space partials reopened correctly in independent native UI. Ten Codex directions not rerun due to quota |
+| 同任务 Agy 原生会话预览 / Optional same-task Agy native session | 此前0.1.3 Agy→Codex→Agy 原生 ID 续接通过，本次确定性契约通过，未重跑该原生续接链；默认仍是有限便携上下文 / Earlier native continuation passed; current deterministic contract passed; exact native chain not rerun. Bounded portable context is default |
+| 写入、取消和恢复 / Writes, cancellation and recovery | 实际本机系统边界、项目写锁、重试确认及 UI；多厂商真实写入未验 / Actual local OS boundaries, round-scoped project write lease, retry-review and UI; multi-provider live writes unverified |
 
 尚未实现的范围：云端 OpenClaw / Hermes 节点、Intel Mac、移动端、企业权限体系、跨供应商共享原生记忆、完整模型流式过程、应用退出后持续运行和自动撤销文件操作。没有以这些方向作为本版卖点。
 
@@ -110,8 +115,8 @@ Not implemented: remote OpenClaw/Hermes nodes, Intel Macs, mobile apps, enterpri
   Read-only is the default. Project writes and collaboration require explicit authorization. A pasted, quoted or model-generated @ name does not grant it. Raw content is not automatically distributed to unapproved recipients, but model-written handoffs may still quote some source material. This is not a data-loss-prevention product.
 - 伙伴进程在本机运行，模型请求仍可能发到各自供应商或你所在 CLI 的配置地址。非 Codex 采用 macOS 系统防护限制已知其他 CLI 与部分敏感位置；Codex 使用自身沙盒。不是全目录读隔离、网络隔离或任意进程白名单，不能用于不可信项目或敏感资料防泄漏。<br>
   Agent processes run locally, but model requests may reach their providers or the endpoints configured in your CLI. macOS protection restricts known other-provider entry points and some sensitive locations for non-Codex agents; Codex uses its native sandbox. This is not full read isolation, network isolation or arbitrary-process confinement.
-- 确认某套餐窗口耗尽时保存并挂起，不会因为预计重置时间到了就自动重发。已知 API 计费、计费不明和余额不能确认时，需要适用的风险确认；未知不表示免费。本机修复构建通过短效原生证明绑定可观察账号/路径变化；显式 API 路线或项目配置不一致需重新确认，不在后台静默切换计费来源。不是服务商身份认证，无法保证账单或阻止全部外部费用。<br>
-  A confirmed exhausted allowance saves and pauses work, with no automatic replay at the estimated reset. Known API billing, unverified billing or unconfirmed applicable allowance require appropriate risk acknowledgement. Unknown is not free. The local fix binds short-lived native proof to observable account and route metadata; explicit API paths or project-specific route mismatches require new confirmation and never silently change billing routes. This is not provider identity attestation and cannot guarantee invoices or all external tool charges.
+- 额度只作可选显示，查询不到、不支持或报告过期都不拦截发送。真实 CLI 返回额度耗尽或限流时，保存并挂起该步骤，恢复后由用户主动重试；不会自动重发或换模型、账号、API。使用原有 CLI 登录与设置，实际计费由 CLI 决定；未知不意味着免费，定焦不承诺账单或全部外部费用。<br>
+  Quota is an optional display; unavailable, unsupported or stale readings never gate sending. Actual CLI quota or rate-limit failures preserve and pause the affected step for explicit user retry. There is no automatic replay, model/account switch or API fallback. The existing local CLI determines authentication and billing; unknown does not mean free. Focisive cannot guarantee invoices or all external tool charges.
 - 聊天与附件保存在本机用户应用支持目录（<code>~/Library/Application Support/Focisive</code>），不是项目开源的一部分；停止任务不能撤销已经发生的写入。未确认写入结果时必须核对产物并明确确认重试；同厂商调用串行，同项目有写任务时按整轮持有写租约。不自动提交 Git。<br>
   Chats and attachments live in the local user's Application Support folder, not the public project. Stopping does not undo writes. Uncertain writes require explicit review before retry; same-provider invocations are serialized, and a write-enabled task retains a project lease for the round. There are no automatic Git commits.
 
@@ -121,9 +126,9 @@ See [Design notes](DESIGN.md) for details. Never paste credentials, account data
 
 ## 测试 / Testing
 
-本机修复构建独立回归10/10组通过：策略132/132、解析13/13、会话64/64、原生安全102/102及额度子进程12/12、生命周期17/17和分类14/14；实际 WKWebView 验证写入结果不确定时确认、取消不执行，当前源码 arm64 签名构建、资源、磁盘持久化均通过。两个实际本机 2,000 行/45次变更历史性能样本 P95 分别为88ms和120ms，宿主负载影响结果，不能承诺稳定低于100ms。原过时合成转派诊断已移除；不再构建旧版本作为当次历史性能对照。
+0.1.4 构建 eed49473… 独立本机回归10/10组通过：策略172/172（含30种主控→伙伴有向路由、权限、分派、回执纯测试）、解析13/13、会话64/64、真实原生安全/回复解析389/389、额度子进程12/12、生命周期17/17、失败分类26/26、真实 WKWebView 交互38/38；arm64 签名构建及资源核验通过。历史性能实测 0/2,000行、各45次变更，两次 P95=3/124ms、3/88ms、主进程峰值RSS约119.25MiB。此前同类2,000行样本出现115/127ms等波动，不承诺稳定低于100ms。30种路由是确定性授权测试，不代表30种真实模型调用均已验收。
 
-Independent local fix build regression passed 10/10 suites: policy 132/132, parser 13/13, session 64/64, native security 102/102 plus quota subprocess 12/12, lifecycle 17/17 and classifier 14/14. Actual WKWebView verified the uncertain-write confirmation and cancellation without dispatch. The current arm64 signed build, resources and disk persistence passed. Two local 2,000-row / 45-mutation measurements recorded P95 of 88ms and 120ms; host load varies, so stable sub-100ms is not claimed. Obsolete synthetic handoff diagnostics were removed; history regression now tests only the current source.
+The 0.1.4 build eed49473… passed 10/10 local suites: policy 172/172 (including all 30 directed lead-to-helper routes, authorization, handoff and receipt policy), parser 13/13, session 64/64, actual native safety/reply parsing 389/389, quota subprocess 12/12, lifecycle 17/17, failure classifier 26/26 and real WKWebView interactions 38/38. Signed arm64 build and resources verified. Real native history measurements at 0/2,000 rows and 45 mutations each gave P95 3/124ms and 3/88ms in two same-source runs and about 119.25MiB peak main-process RSS. Earlier tests measured 115/127ms at 2,000 rows, so sub-100ms stability is not guaranteed. The 30 directed routes are deterministic authorization tests, not 30 live provider calls.
 
 在本仓库根目录执行。以下层次不混算，模拟桥接进程不会被列作真实供应商。
 
@@ -144,12 +149,11 @@ Run these commands in the repository root. These levels are distinct; simulated 
     # Build and inspect / 构建与核验
     bash tests/check.sh build
 
-真实供应商验收需要本人确认当前 CLI 登录、对应套餐余额与计费方式，使用隔离测试项目。有可能消耗实际额度，请按需选择；没有可信套餐证据则停止，而非改成付费 API。<br>
-Live-provider checks require a verified signed-in CLI, its applicable allowance and billing route, and an isolated test workspace. They can consume real allowance; run them individually. Without trustworthy included allowance, the test stops instead of silently falling back to paid API.
+真实供应商验收使用隔离测试项目，且有独立于产品的严格 QA 预算及既有 CLI 路线确认。验收可能消耗实际额度；不能确认路线或额外费用风险时停止，绝不改成另付费 API。产品本身不会要求额度查询通过。<br>
+Live-provider QA uses an isolated test workspace and an independent exact dispatch budget and operator-reviewed existing CLI route. Tests can consume real allowance. Stop when that route or added-cost risk cannot be verified; never switch to a separate metered API. Production dispatch does not require a quota query.
 
     # Real quota inspection; no inference / 真实额度查询，不推理
     bash tests/check.sh real --quota-only
-    bash tests/check.sh real --codex-exhausted
 
     # Real inference; opt in individually / 选择性真实模型测试，消耗实际额度
     bash tests/check.sh real --agy
@@ -161,17 +165,18 @@ Live-provider checks require a verified signed-in CLI, its applicable allowance 
     bash tests/check.sh real --agy-codex-independent
     bash tests/check.sh real --codex-agy
 
-    # Recovery using your own previously verified exhausted-task QA directory
-    bash tests/check.sh real --codex-restore-zero /path/to/own-isolated-exhausted-qa
-    bash tests/check.sh real --codex-resume-exhausted /path/to/own-isolated-exhausted-qa
+    # Existing-configuration QA; separately review the exact requested route and cost first.
+    # The new opt-in entries refuse to run without an operator-attested scope.
+    # configured-single <agent> / configured-pair <lead> <partner> / configured-independent <survivor> <cancel-target>
+    # Historical preemptive quota recovery modes have been retired.
 
 <code>FOCISIVE_QA_COMPILE_ONLY=1</code> 只编译测试包，**不是** E2E；logic 与剩余 fixtures 是确定性或系统级诊断，不是模型验收。更多合同见 [核心策略](../tests/core-policy-contract.md) 和 [会话适配](../tests/session-adapter-contract.md)。
 
 <code>FOCISIVE_QA_COMPILE_ONLY=1</code> compiles a QA package only; it is **not** E2E. Logic and remaining fixtures are deterministic or system-level diagnostics rather than live model acceptance. See the [core policy contract](../tests/core-policy-contract.md) and [session adapter contract](../tests/session-adapter-contract.md).
 
-实际模型验收在独立、同源、带预算保护与原生记录的 QA 包中运行，不是生产安装包的字节级 E2E。Codex 单调用10断言，Codex 与 Agy 独立任务加定向取消20断言（2实际启动、2实际结束、1次停止）。该 QA 父进程显式移除继承的 GOOGLE_CLOUD_PROJECT 配置变量，仅限隔离订阅测试；未修改用户全局环境、未开付费 API。真实额度恢复和 Agy 原生转派旧记录未替代本次测试。当前源码已在开发者本机安装并核验签名，尚未推到公开仓库。
+实际模型验收在同源隔离原生 QA 包中运行，有独立派发预算与实际进程记录，不是生产安装包字节级 E2E。当前五家单次严格通过；20条有向链各三次实际调用，真实内容、原任务回执和落盘通过，60次进程退出0。其中10条逐字符格式完全正确，其余10条仅多一个 ASCII 空格，保留严格 PARTIAL 记录；另行打开真实 WKWebView 历史验证持久内容正确。真实独立并发测试20断言通过：两个实际进程启动相隔124ms，两者同时活动时 UI 仅定向停止 MiniMax，退出15，Antigravity 仍正常返回精确内容并保存在原任务。Codex 在早一0.1.4候选版 b1d0618e… 返回真实额度错误并暂停；eed49473未再调用Codex。隔离订阅 QA 父进程可移除单个继承的 Google Cloud 项目环境变量，不改全局环境、不增加付费 API；无模型调用的系统/契约测试不混计为真实模型。
 
-Real inference checks used an isolated, same-source QA bundle with native instrumentation and a dispatch budget; they were not byte-for-byte E2E of the installed production bundle. One Codex call (10 checks); independent Codex and Agy tasks plus targeted stop (20 checks, two actual process starts, two exits and one stop). The QA parent explicitly removed an inherited GOOGLE_CLOUD_PROJECT route setting for this isolated subscription test only; no global environment edits or paid API fallback. Earlier live refill and Agy handoff evidence is not substituted for current testing. Current source was installed and signature-verified locally, but has not been pushed publicly.
+Live inference ran in a same-source isolated native QA bundle with an independent dispatch budget and actual process records, not byte-identical E2E of the installed production app. Five single calls strictly passed. Each of 20 directed chains used three actual calls: content, original-turn receipts and persistence passed, with 60 process exits 0. Ten outputs matched exactly; ten had one extra ASCII space and remain strict PARTIAL, with separately reopened actual WKWebView histories verifying persisted content. Real independent concurrency passed 20 checks: two native starts 124ms apart; the UI stopped only MiniMax while both were active (exit 15); Antigravity completed its exact answer and persisted to the original task. Codex returned an actual quota error and paused on the earlier 0.1.4 candidate b1d0618e…; eed49473 did not invoke Codex again. The isolated QA parent may remove one inherited Google Cloud project environment variable without changing global settings or adding a metered API; local system and deterministic checks are not counted as live inference.
 
 ## 致谢 / Credits
 

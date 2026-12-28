@@ -306,9 +306,7 @@ function acceptQuota(m){
     const error=report.error||(!credits&&!rows.length?'unknown':'')
     const at=Date.now()
     quotas.set(m.agent,error?{error,at}:{rows,credits,at,binding:typeof report.binding==="string"?report.binding:""})
-    const holdChanged=!error&&rememberQuotaReport(m.agent,rows,at)
-    const billingChanged=rememberBillingReport(m.agent,error,rows,at)
-    if(holdChanged||billingChanged)save()
+    // Account observations are transient display data only.
   }
   pump();render()
 }
@@ -513,7 +511,7 @@ function buildRound(c,input,turn=uid(),snapshot){
   const order=new RegExp('(?:先|等)(?:请|让|找|叫|问|交给|由)?\\s*[@＠]?(?:'+names+').{0,120}?(?:再|然后|之后)(?:请|让|找|叫|问|交给|由)?\\s*[@＠]?(?:'+names+')','i')
   const route=snapshot||{
     authVersion:3,privacyIsolated,shareRound:shareRoster.length>0,shareRoster,recipientTasks,needsRecipientTask,nativeContinuity:c.nativeContinuity===true,
-    apiConsent:validApiConsent(c.apiConsent,scopeIds,profiles),profiles,
+    profiles,
     allowed,writable:canWrite(c,input),unresolved:[...new Set((Array.isArray(c.recipients)?c.recipients:[]).filter(id=>adapters.includes(id)&&id!==c.lead&&!ids.includes(id)))].map(nameOf),
     passes:targets.length&&targets.every(id=>shareRoster.includes(id))&&!c.single?discussCount(input):1,targets,plan:parsed.plan&&targets.length>0&&targets.every(id=>shareRoster.includes(id)),
     serial:targets.length>1&&(c.order==='serial'||(!c.order&&(/依次|按顺序|接力|先.{1,60}再(?:找|让|请|交给|叫|问)|(?:做完|完成|结束|发来|回复)后再(?:找|让|请|交给|叫|问)/.test(instructionText(input))||order.test(instructionText(input))))),
@@ -714,8 +712,7 @@ function continuityAuthority(r,row,settings,readOnly){
   return JSON.stringify({v:1,authVersion:r.route?.authVersion,writable:!readOnly,
     recipients:[...(r.targets||[])].sort(),allowed:[...(r.allowed||[])].sort(),
     revoked:[...(r.route?.revoked||[])].sort(),shares:[...(r.shareRoster||[])].sort(),
-    kind:row.kind,fees:[...(r.apiConsent||[])].sort((a,b)=>String(a.agent).localeCompare(String(b.agent))),
-    billing:billingRisk(row.by,settings)?.epoch||'confirmed-allowance',
+    kind:row.kind,
     profile:{model:settings.model||'',effort:settings.effort||'',role:settings.role||''}})
 }
 function isDraining(turn){return !runs.has(turn)&&[...active.values()].some(job=>job.turn===turn)}
@@ -764,9 +761,7 @@ function request(c,r,row){
         row.body=result.text||'没有收到回复';row.ts=Date.now()
         if(result.started===false){row.launched=false;delete row.started}
         if(row.state==='paused'){
-          if(result.started===true){rememberProviderQuota(row.by,settings)}
-          const gate=quotaGate(row.by,settings)
-          setQuotaPaused(row,result.quotaPause||(gate.blocked?gate:{agent:row.by,observedAt:Date.now(),reset:null,message:nameOf(row.by)+' 返回额度不足或限流；重置时间未确认，成功刷新确认正余额后才可手动继续。'}),result.started===true||row.launched===true)
+          setQuotaPaused(row,{agent:row.by,observedAt:Date.now(),reset:null,message:nameOf(row.by)+' 返回额度不足或限流；已暂停，不会自动重试。恢复后可手动重试。'},result.started===true||row.launched===true)
         }else{
           delete row.quotaAgent;delete row.quotaReset;delete row.quotaObservedAt
         }
@@ -809,29 +804,11 @@ function request(c,r,row){
         window.receive({op:'result',id:key,ok:false,text:'请先添加 '+nameOf(row.by)+'，或改派给其他伙伴。'});return
       }
       row.config=settings
-      const quota=quotaGate(row.by,settings)
-      const manualMatch=quotaAttemptMatches(r.manualQuota,row,settings,c.lead)
-      const proofMatch=quotaAttemptMatches(r.quotaProof,row,settings,c.lead)
-      const manualCheck=manualMatch?manualQuotaInterface(row.by,settings):null
-      const manualAllowed=manualMatch&&manualCheck?.allowed&&manualCheck.mode===r.manualQuota.mode
-      if(quota.blocked&&!manualAllowed){window.receive({op:'result',id:key,ok:false,reason:'quota',started:false,quotaPause:quota,text:quota.message});return}
-      // A positive refresh may go stale while a retry waits in the scheduler.
-      // Do not replace that proof with a blind automatic dispatch.
-      if(proofMatch&&!manualAllowed&&!quotaPositive(row.by,settings,r.quotaProof.since)){
-        const hold={agent:row.by,reset:r.quotaProof.reset??null,observedAt:r.quotaProof.since,message:nameOf(row.by)+' 等待中额度恢复证明已过期或额度未确认；本次未启动，请重新刷新或人工核对。'}
-        window.receive({op:'result',id:key,ok:false,reason:'quota',started:false,quotaPause:hold,text:hold.message});return
-      }
-      const risk=billingRisk(row.by,settings)
-      if(risk&&!hasApiConsent(r,row.by,settings)&&!manualAllowed){
-        const billing=risk.mode==='api'?'已确认 API 计费':'额度或实际计费方式未确认'
-        window.receive({op:'result',id:key,ok:false,reason:'billing',billingAgent:row.by,started:false,text:nameOf(row.by)+' '+billing+'，本条没有对应费用授权；未启动。请本人核对并授权可能费用后继续。'});return
-      }
+      // Optional allowance observations never gate the user's configured CLI.
       if((!readOnly&&r.writable!==true)||(row.kind==='delegation'&&!r.allowed?.includes(row.by))||r.route.revoked?.includes(row.by)){
         window.receive({op:'result',id:key,ok:false,text:'该步骤授权已撤销，未发出请求。'});return
       }
-      if(manualMatch){r.manualQuota.consumed=true;if(manualAllowed)row.manualQuotaAttempt=true}
-      if(risk){row.apiFeeAuthorized=true;row.billingMode=risk.mode}else delete row.billingMode
-      if(proofMatch)r.quotaProof.consumed=true
+      delete row.billingMode
       row.started=Date.now();row.state='busy';row.launched=true;row.config=settings;row.bridgeNonce=secure&&handoffChoices(c,r,row).length?key:'';row.noteVersion=group(c,r).find(x=>x.kind==='user')?.notes?.length||0;delete row.actual
       let receiptSegment=''
       const prompt=promptFor(c,r,row.task,row.kind,row.by,row.source,row,row.bridgeNonce,value=>{receiptSegment=value}),receipts=globalThis.MailReceipt
@@ -844,7 +821,7 @@ function request(c,r,row){
       changed(c)
       const continuity=row.by==='agy'&&r.route?.authVersion===3&&r.route.nativeContinuity===true?{continuity:{enabled:true,turn:r.id,step:row.id,authority:continuityAuthority(r,row,settings,readOnly),expectResume}}:{}
       bridge({op:'run',id:key,thread:c.id,model:settings.model,effort:settings.effort,agent:row.by,readOnly,minutes:r.minutes,...(r.attachment?.image?{image:r.attachment.image}:{}),...continuity,
-        billingToken:quotas.get(row.by)?.binding||"",billingConsent:!!risk&&(hasApiConsent(r,row.by,settings)||manualAllowed),prompt,...(c.project?{project:c.project}:{})})
+        prompt,...(c.project?{project:c.project}:{})})
     }})
     pump();if(row.state==='queued')changed(c)
   })
@@ -928,15 +905,7 @@ async function finish(c,r,manual=false){
 }
 async function execute(c,r,row,manual=false,replacesStart=null){
   if(runs.has(r.id)||!capacity())return
-  if(!manual&&!row){
-    const config=r.profiles?.[c.lead]||profile(c.lead,c),gate=quotaGate(c.lead,config)
-    const manualStart=replacesStart&&r.manualQuota?.start&&r.manualQuota.agent===c.lead&&!r.manualQuota.consumed&&manualQuotaInterface(c.lead,config).allowed
-    if(gate.blocked&&!manualStart){
-      const step=addRow(c,r,c.lead,'','paused','start','me',replacesStart)
-      step.config=config;step.readOnly=r.writable!==true
-      setQuotaPaused(step,gate,false);changed(c);return
-    }
-  }
+  // Only a real CLI failure pauses a dispatched task; quota snapshots are advisory.
   runs.set(r.id,r)
   try{
     if(manual){await finish(c,r,true);return}
@@ -1021,8 +990,7 @@ async function submit(text){
   if(r.unresolved?.length){toast('请先添加 '+r.unresolved.join('、'));return}
   if(r.needsRecipientTask?.length){toast('以下直接参与者尚未获准接收本轮原文，也没有单独分工：'+r.needsRecipientTask.map(nameOf).join('、')+'。请确认共享范围，或明确提供其分工。');return}
   if((discovering&&!localEntries)||localEntries&&!localEntries[c.lead]){toast('请先检查主控命令');return}
-  const missingFees=apiBillingRequirements(c,r)
-  if(!quotaGate(c.lead,r.profiles[c.lead]).blocked&&missingFees.length){toast('以下伙伴为 API 计费或实际计费方式未确认，须先确认本条可能费用：'+missingFees.map(x=>nameOf(x.agent)).join('、'));return}
+  // A user-submitted request never requires a successful optional quota lookup.
   c.draft='';delete c.roles;delete c.attachment;delete c.order;delete c.single;delete c.followup;clearDraftAuthorization(c)
   const first=addRow(c,r,'me',input,'ok','user','me')
   first.route=r.route
@@ -1102,32 +1070,7 @@ async function retry(id,replacement,latest=false,manualQuotaConfirm=false,billin
   if(writeRetryNeedsReview(c,row)&&writeReviewed!==true){toast('上次写入结果未确认，请先核对实际产物并明确确认重试。');return}
   const r=recover(c,row.turn);if(!r)return
   if(replacement&&(row.kind!=='help'||!replacements(c,row).includes(replacement)))return
-  const eligibility=manualQuotaConfirm&&!replacement?manualQuotaEligibility(c,row,latest):{allowed:false}
-  if(manualQuotaConfirm&&!eligibility.allowed){toast('未满足人工核对恢复条件：已确认零额度不可绕过，请刷新确认。');return}
-  const leaf=retryLeaf(c,row),gate=retryQuotaGate(c,r,row,replacement,latest)
-  if(gate.blocked&&!eligibility.allowed){
-    if(!replacement){
-      // Preserve parent/child checkpoint and the original user request. Retrying
-      // while gated updates the same row; never appends another attempt or runs CLI.
-      setQuotaPaused(row,gate,row.launched===true)
-      changed(c)
-    }
-    toast(gate.message);return
-  }
-  const retryScope=replacement?[replacement]:row.kind==='start'?(eligibility.allowed?[c.lead]:[c.lead,...r.targets,...r.allowed]):[leaf.by]
-  const next=replacement||leaf.by,billingProfiles={...r.profiles}
-  if(latest||replacement)billingProfiles[next]=profile(next)
-  if(Array.isArray(billingApprovals)&&billingApprovals.length){
-    r.apiConsent=applyApiApprovals(r.route,[c.lead,...r.targets,...r.allowed,...(replacement?[replacement]:[])],billingApprovals.filter(a=>retryScope.includes(a.agent)),billingProfiles)
-    save()
-  }
-  const missingFees=apiRequirementsFor({...r,profiles:billingProfiles},retryScope).filter(x=>!(eligibility.allowed&&x.agent===eligibility.agent))
-  if(missingFees.length){toast('以下伙伴的 API 计费或未确认费用尚未获授权，未启动：'+missingFees.map(x=>nameOf(x.agent)).join('、')+'。请先核对并授权本条可能费用。');return}
-  if(!replacement&&leaf.state==='paused'&&(!leaf.reason||leaf.reason==='quota')){
-    const pref=latest?profile(leaf.by):r.profiles?.[leaf.by]||leaf.config||profile(leaf.by)
-    r.quotaProof={rowId:leaf.id,agent:leaf.by,scope:quotaModelScope(leaf.by,pref),start:leaf.kind==='start',since:leaf.quotaObservedAt||leaf.ts||0,reset:leaf.quotaReset??null}
-  }
-  if(eligibility.allowed)r.manualQuota={rowId:eligibility.rowId,agent:eligibility.agent,scope:eligibility.scope,start:eligibility.start,mode:eligibility.mode,consumed:false}
+  // Retry is a deliberate user action; do not require an unavailable quota interface.
   if(replacement){
     if(row.kind!=='help'||!replacements(c,row).includes(replacement))return
     r.route.targets=r.targets=r.targets.map(who=>who===row.by?replacement:who)

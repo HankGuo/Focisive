@@ -249,8 +249,6 @@ final class Desk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMes
                     self?.send(["op":"quota","agent":agent,"id":id,"report":report])
                 }
             }
-        case "creditPage":
-            if let address=URL(string:"https://www.codebuddy.cn/profile/"){NSWorkspace.shared.open(address)}
         case "checkPath":
             if let value=m["path"] as? String {chooseDirectory(value)}
         case "select": selectProject()

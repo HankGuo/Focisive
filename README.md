@@ -2,8 +2,8 @@
   <img src="assets/Focisive.png" width="86" alt="Focisive logo">
   <h1>定焦 · Focisive</h1>
   <p><strong>聚焦一处，自己决策。</strong><br><strong>One place to focus. Your call.</strong></p>
-  <p>macOS · Apple Silicon · 0.1.3 beta · MIT</p>
-  <p><a href="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml"><img alt="Public GitHub CI (prior published source)" src="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml/badge.svg"></a></p>
+  <p>macOS · Apple Silicon · 0.1.4 beta · MIT</p>
+  <p><a href="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml"><img alt="Public GitHub CI (deterministic, not provider inference)" src="https://github.com/HankGuo/Focisive/actions/workflows/ci.yml/badge.svg"></a></p>
   <p><a href="#快速开始--quick-start">快速开始 / Quick start</a> · <a href="docs/GUIDE.md">使用指南 / Guide</a> · <a href="docs/DESIGN.md">设计 / Design</a> · <a href="docs/SHARE.md">传播素材 / Share kit</a></p>
 </div>
 
@@ -25,14 +25,14 @@ I'm HANK. I use several AI tools for coding, review and debugging. I wanted to s
 
 | 任你选择 / Any agent can lead | 无需等待 / Independent tasks | 你来拍板 / Stay in charge |
 | :--- | :--- | :--- |
-| 每条任务独立主控 | 无冲突的任务并行 | 权限、共享与费用可见 |
-| Choose a lead per task | Compatible work overlaps | Explicit permissions and cost checks |
+| 每条任务独立主控 | 无冲突的任务并行 | 权限、共享与可选额度可见 |
+| Choose a lead per task | Compatible work overlaps | Explicit permissions, sharing, optional quota display |
 
 <p align="center"><img src="docs/images/workflow.png" width="940" alt="Design: independently choose agent A for one task, optionally delegate to C, and run agent B independently; return lead answers for human decision"></p>
 
 ## 它怎样工作 / How it works
 
-<p align="center"><img src="docs/images/architecture.png" width="940" alt="Architecture: a native Mac app routes tasks through permission and quota checks to locally installed CLI processes, saves task state locally, and shows results to the user; the CLIs may connect to provider endpoints"></p>
+<p align="center"><img src="docs/images/architecture.png" width="940" alt="Architecture: a native Mac app routes tasks through explicit permissions (quota display is optional) to locally installed CLI processes, saves task state locally, and shows results to the user; the CLIs may connect to provider endpoints"></p>
 
 - **原生 Mac 小应用 / Native Mac app:** Swift、AppKit、WebKit；无自建模型服务或独立数据库。 No model gateway or external database.
 - **账号各归其主 / Keep your accounts:** Codex、Antigravity、Kimi Code、MiniMax Code、Claude Code、CodeBuddy 启动适配入口；使用你自己的 CLI 与订阅。 Adapter entries, not universal compatibility guarantees.
@@ -47,7 +47,7 @@ git clone https://github.com/HankGuo/Focisive.git
 cd Focisive
 bash candidate/build.sh
 bash tests/check.sh verify
-open build/Focisive-0.1.3.app
+open build/Focisive-0.1.4.app
 ```
 
 选择一个非敏感工程目录与伙伴，先试一道只读任务，再启用协作。源码 beta，未公证；界面目前为简体中文。
@@ -56,20 +56,21 @@ Choose a non-sensitive project and agent. Try a read-only task first, then enabl
 
 ## 目前的验收范围 / What is verified
 
-**本机同源修复构建，未公开推送**（0.1.3 beta，本机源码指纹 552f18ec…）。GitHub 上的公开版本和 CI 徽章仍对应此前源码。以下将本机新记录与历史记录分开。
+**0.1.4 beta · 开发者 Mac 验收，源码指纹 eed49473…（2026-12-29）**
 
-**Local same-source fix build, not publicly pushed** (0.1.3 beta, local source fingerprint 552f18ec…). The public GitHub release and CI badge still refer to the earlier source.
+**0.1.4 beta · Developer Mac verification, source fingerprint eed49473… (2026-12-29)**
 
 | 真实记录 / Actual evidence | 状态 / Status |
 | --- | --- |
-| Codex 单次只读完成，原任务结果落盘 / One Codex read-only call completed and persisted | 本机修复构建通过 / Local fix build passed |
-| Codex + Antigravity 两条独立任务实际进程交叠，定向取消 Codex，Antigravity 成功 / Two real independent processes overlapped, Codex cancelled, Antigravity completed | 本机修复构建通过 / Local fix build passed |
-| Codex 实际耗尽后暂停、恢复后手动重试完成 / Actual exhausted-quota pause and manual completion after refill | 此前构建的历史证据 / Prior-build evidence |
-| Antigravity → Codex → Antigravity 转派、原生续接与持久回执 / Delegation, native continuation and durable receipt | 此前构建的历史证据 / Prior-build evidence |
+| Antigravity、Kimi、MiniMax、Claude、CodeBuddy 单次真实只读 / Five actual read-only calls | 5/5 严格通过 / Strict pass |
+| 五家之间 20 条有向协作 / 20 directed cross-provider delegations | 60 次实际启动并退出 0；20/20 内容、回执、持久化通过，其中严格输出格式 10/20，另外 10 条仅多一个空格 / 60 actual successful processes; 20/20 content, receipt and persistence; 10/20 exact formatting, 10 with one extra space |
+| Antigravity + MiniMax 独立并行、定向取消 / Independent overlap and targeted cancellation | 两个真实进程同时活动，只停止 MiniMax（退出15），Antigravity 精确返回并落盘 / Two actual overlapping processes; only MiniMax stopped (exit 15); Antigravity exact response persisted |
+| Codex | 本开发周期早一候选版实际额度错误挂起；eed49473未重复调用；此前正向、定向取消及恢复为历史证据 / Actual quota pause on an earlier 0.1.4 candidate; not rerun on eed49473; positive inference, targeted cancellation and refill recovery are earlier evidence |
+| 30 种有向策略测试 / 30 directed policy cases | 30/30 确定性测试，不是真实模型全矩阵 / Deterministic tests, not a full live model matrix |
 
-两项新增验收使用现有账号与真实 CLI，无 Mock 或付费 API 回退。其他四家尚未完成正向推理验收。本机额度路线与权限门控不能代替服务商身份认证、完整的读隔离或费用保证。云端节点没有接入本版。
+真实验收使用同源隔离测试包、现有 CLI 和账号，没有 Mock 或另付费 API 回退。Claude 使用明确选定的现有可用模型。结果不是所有机器、版本、模型的兼容保证；定焦不提供全面读隔离或账单保证。云端节点未接入。
 
-The two new checks used real CLIs and existing accounts, with no mocks or paid API fallback. Positive inference for the other four CLIs remains unverified. Local billing and access controls are not provider identity attestation, comprehensive read isolation or an invoice guarantee. Remote nodes are not integrated.
+Live QA uses an isolated same-source test bundle, existing CLI accounts, no mocks or separate metered API fallback. Claude uses an explicitly selected available model. This is not a compatibility guarantee for every machine, version or model, comprehensive read isolation, or an invoice guarantee. Remote nodes are not integrated.
 
 [完整验真、测试命令与使用边界 / Full verification, test commands & limits →](docs/GUIDE.md)
 

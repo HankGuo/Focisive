@@ -66,13 +66,16 @@
    type('')
    assert(!current().nativeContinuity,'clearing draft also revokes native continuity')
   }
-  type('【界面测试】只检查尚未核实计费的确认，不发模型请求')
-  click('#go')
-  assert(sheet.open&&$('#sheetTitle').textContent==='确认本轮计费'&&$('#sheetBody').textContent.includes('计费未核实')&&$('[data-do=apiBillingConfirm]').disabled,'unknown account triggers explicit billing confirmation without launching')
-  await shot('unknown_billing')
+  click('[data-do=profile][data-id='+lead+']')
+  assert(!!$('#modelChoice')&&!!$('#effortChoice')&&!$('#persona'),'only model and thinking strength are editable')
+  assert($('#sheetBody').textContent.includes('账号余量（可选）')&&!$('[data-do=creditPage]'),'quota information is optional and no website jump')
   click('[data-do=close]')
-  assert(!current().apiConsent&&!current().rows.length,'cancelling unknown billing never dispatches or creates a task')
-  type('')
+  type('【界面测试】仅检查发送控件，不触发真实模型')
+  for(const report of [{error:'unsupported'},{error:'unknown'},{error:'permission'},{at:Date.now(),rows:[{name:'5 小时',left:0,group:'Gemini'}]}]){
+    quotas.set(lead,report);updateBox()
+    assert(!go.disabled&&go.title==='发送'&&!go.classList.contains('quotaHold')&&!sheet.open,'advisory quota never changes send availability')
+  }
+  quotas.delete(lead);type('')
   click('#book');click('[data-do=manual]');$('#directory').value=focusQAProject;click('[data-do=checkPath]')
   await until(()=>$('#pathText')?.textContent===focusQAProject,'native project validation')
   click('[data-do=apply]');await until(()=>current().project===focusQAProject,'project applied')

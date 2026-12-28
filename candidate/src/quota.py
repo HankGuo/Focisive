@@ -246,8 +246,8 @@ def machine(who,exe):
     try:
         buf=b'';count=0
         if who=='codex':
-            version=os.environ.get('FOCISIVE_APP_VERSION','0.1.3')
-            if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.-]{1,30})?',version):version='0.1.3'
+            version=os.environ.get('FOCISIVE_APP_VERSION','0.1.4')
+            if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.-]{1,30})?',version):version='0.1.4'
             send({'id':1,'method':'initialize','params':{'clientInfo':{'name':'focisive','title':'Focisive','version':version}}})
         while True:
             drain_error()

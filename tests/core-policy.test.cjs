@@ -307,33 +307,19 @@ test('known API main/direct/dynamic recipients each require explicit scoped fee 
  assert.deepEqual(list(z.apiBillingRequirements(c,r)).map(x=>x.agent),['codex','kimi','claude','agy']);assert.equal(z.apiBillingRequirements(c,r).at(-1).mode,'unknown')
  assert.equal(z.knownApiBilling('agy'),null)
 })
-test('per-message fee approval binds to exact current API epoch and selected recipients only',()=>{
- const z=policy(),c=chat({collaborate:true,roster:['kimi']})
- z.rememberBillingReport('kimi','api',[],1000);z.rememberBillingReport('claude','api',[],1000)
- const k=z.knownApiBilling('kimi'),cl=z.knownApiBilling('claude')
- c.apiConsent=[{agent:k.agent,epoch:k.epoch},{agent:cl.agent,epoch:cl.epoch}]
+test('new task keeps recipient and write authority, not stale fee permissions',()=>{
+ const z=policy(),c=chat({collaborate:true,roster:['kimi'],apiConsent:[{agent:'kimi',epoch:'old'}]})
  const r=z.buildRound(c,'work')
- assert.deepEqual(list(r.apiConsent).map(x=>x.agent),['kimi'])
- assert.deepEqual(list(z.apiBillingRequirements(c,r)).map(x=>x.agent),['codex'])
- assert.equal(z.hasApiConsent(r,'kimi'),true);assert.equal(z.hasApiConsent(r,'claude'),false)
- z.clearDraftAuthorization(c);assert.equal(z.buildRound(c,'@Kimi next').apiConsent.length,0)
+ assert.equal(r.apiConsent,undefined);assert.deepEqual(list(r.allowed),['codex','kimi']);assert.equal(r.writable,false)
+ z.clearDraftAuthorization(c);assert.equal(c.apiConsent,undefined);assert.equal(z.buildRound(c,'next').allowed.length,0)
 })
-test('newly found API billing after authorization/queue cannot use previous unknown or different epoch',()=>{
- const z=policy(),c=chat({collaborate:true,roster:['kimi']})
- const queued=z.buildRound(c,'work')
- assert.equal(z.hasApiConsent(queued,'kimi'),false)
- const unknown=z.billingRisk('kimi');c.apiConsent=[{agent:'kimi',epoch:unknown.epoch}];const approvedUnknown=z.buildRound(c,'work');assert.equal(z.hasApiConsent(approvedUnknown,'kimi'),true)
- z.rememberBillingReport('kimi','api',[],1000)
- assert.equal(z.hasApiConsent(queued,'kimi'),false);assert.equal(z.hasApiConsent(approvedUnknown,'kimi'),false)
- const old=z.knownApiBilling('kimi')
- c.apiConsent=[{agent:'kimi',epoch:old.epoch}]
- const approved=z.buildRound(c,'work')
- assert.equal(z.hasApiConsent(approved,'kimi'),true)
- z.rememberBillingReport('kimi','', [{name:'5 小时',left:75,reset:5000}],2000)
- assert.equal(z.knownApiBilling('kimi'),null)
- z.rememberBillingReport('kimi','api',[],3000)
- assert.notEqual(z.knownApiBilling('kimi').epoch,old.epoch)
- assert.equal(z.hasApiConsent(approved,'kimi'),false)
+test('changing quota observations do not alter native continuation authority',()=>{
+ const z=policy(),c=chat({lead:'agy'}),row={by:'agy',kind:'reply'},settings={model:'gemini-high',effort:'low'}
+ const r=z.buildRound({...c,nativeContinuity:true},'work'),before=z.continuityAuthority(r,row,settings,true)
+ z.run("quotas.set('agy',{error:'unknown',at:Date.now()})")
+ assert.equal(z.continuityAuthority(r,row,settings,true),before)
+ z.run("quotas.set('agy',{rows:[{name:'5 小时',group:'Gemini',left:0}],at:Date.now()})")
+ assert.equal(z.continuityAuthority(r,row,settings,true),before)
 })
 test('last confirmed API mode is not silently cleared by failed/unknown result or unrecognized response',()=>{
  const z=policy()
@@ -410,17 +396,15 @@ test('all Agy groups exhausted or unresolved model alias must fail closed',()=>{
  const z=policy(),now=1000000;z.rememberQuotaReport('agy',[{name:'5 小时',group:'Gemini',left:0,reset:2000000},{name:'5 小时',group:'Claude / GPT',left:0,reset:2000000}],now)
  for(const model of ['','unknown','gemini-high','claude-opus'])assert.equal(z.quotaGate('agy',{model},now+1).blocked,true)
 })
-test('unknown billing consent binds to model and actual observation; fresh identified positive is not API',()=>{
- const z=policy(),now=Date.now(),c=chat({lead:'agy'})
- z.run("db.profiles.agy={model:'gemini-high'}")
- let r=z.buildRound(c,'work'),risk=z.apiBillingRequirements(c,r)[0];assert.equal(risk.mode,'unknown')
- c.apiConsent=[{agent:'agy',epoch:risk.epoch,mode:risk.mode}];r=z.buildRound(c,'work');assert.equal(z.apiBillingRequirements(c,r).length,0)
- z.run("quotas.set('agy',{at:"+now+",error:'unknown'})");assert.equal(z.hasApiConsent(r,'agy'),false)
- z.run("quotas.set('agy',{at:"+now+",rows:[{name:'5 小时',group:'Gemini',left:80,reset:"+(now+300000)+"}]})")
- assert.equal(z.apiBillingRequirements(c,z.buildRound(c,'work')).length,0)
- z.run("db.profiles.agy={model:'unknown-alias'}");assert.equal(z.apiBillingRequirements(c,z.buildRound(c,'work'))[0].mode,'unknown')
+test('an unknown or zero allowance never changes selected task model or effort',()=>{
+ const z=policy(),c=chat({lead:'agy'})
+ z.run("db.profiles.agy={model:'gemini-high',effort:'low'}")
+ for(const value of [{error:'unknown'},{error:'unsupported'},{rows:[{name:'5 小时',group:'Gemini',left:0}]}]){
+  z.run("quotas.set('agy',"+JSON.stringify(value)+")")
+  const r=z.buildRound(c,'work')
+  assert.equal(r.profiles.agy.model,'gemini-high');assert.equal(r.profiles.agy.effort,'low');assert.equal(r.apiConsent,undefined)
+ }
 })
-
 test('dynamic model-generated task cannot repeat whole unshared original or attachment verbatim',()=>{
  const z=policy(),c=chat({collaborate:true,roster:['kimi'],attachment:{text:'ATTACH_MARKER_FULL_PRIVATE'}}),r=z.buildRound(c,'ORIGINAL_USER_FULL_PRIVATE')
  assert.equal(z.containsUnapprovedRaw(r,'kimi','Please work on ORIGINAL_USER_FULL_PRIVATE now'),true)
@@ -507,3 +491,104 @@ test('remembered unknown billing observation does not authorize a new turn',()=>
  assert.equal(z.sessionBillingConfirmed(risk,now+1),true)
  assert.equal(z.hasApiConsent({profiles:{codex:{}}},'codex',{}),false)
 })
+
+
+// Renderer boundary tests only: capture outgoing bridge envelopes and supply
+// labelled result fixtures. No process/model is mocked or claimed as E2E.
+function advisoryHarness(lead='codebuddy'){
+ const envelopes=[],toasts=[]
+ const box=vm.createContext({window:{webkit:{messageHandlers:{desk:{postMessage:m=>envelopes.push(JSON.parse(JSON.stringify(m)))}}}},crypto:webcrypto,render(){},beginTurn(){},toast:m=>toasts.push(m)})
+ vm.runInContext(raw,box)
+ const run=code=>vm.runInContext(code,box)
+ run("ids.push(...adapters);db={chats:[],active:'',profiles:{}};loaded=true;openLead("+JSON.stringify(lead)+")")
+ const send=value=>run("submit("+JSON.stringify(value)+")")
+ const requests=()=>envelopes.filter(x=>x.op==='run')
+ const result=(m)=>run("window.receive("+JSON.stringify({op:'result',id:requests().at(-1).id,started:true,...m})+")")
+ return {run,send,requests,result,envelopes,toasts}
+}
+for(const [agent,report] of [
+ ['codebuddy',null],['kimi',{error:'permission'}],['mcode',{error:'unknown'}],
+ ['claude',{error:'trust'}],['agy',{error:'api'}],['codex',{at:1,rows:[{name:'5 小时',left:0,reset:2}]}],
+ ['codex',{at:Date.now(),rows:[{name:'5 小时',left:0,reset:Date.now()+100000}]}]
+]){
+ test('advisory bridge dispatch '+agent+' '+(report?.error||'missing/zero'),async()=>{
+  const h=advisoryHarness(agent)
+  if(report)h.run("quotas.set("+JSON.stringify(agent)+","+JSON.stringify(report)+")")
+  const done=h.send('unit task')
+  assert.equal(h.requests().length,1);assert.equal(h.requests()[0].agent,agent)
+  assert.equal(h.requests()[0].readOnly,true)
+  assert.equal(h.requests()[0].billingConsent,undefined);assert.equal(h.requests()[0].billingToken,undefined)
+  assert.equal(h.requests()[0].model,'');assert.equal(h.requests()[0].effort,'')
+  assert.equal(h.envelopes.some(x=>x.op==='quota'),false)
+  h.result({ok:true,text:'fixture terminal response'});await done
+ })
+}
+test('actual-result quota classifier pauses, no automatic retry, explicit retry of same CLI needs no lookup',async()=>{
+ const h=advisoryHarness('codebuddy'),first=h.send('unit task')
+ h.result({ok:false,reason:'quota',text:'HTTP 429'});await first
+ assert.equal(h.requests().length,1);assert.equal(h.run("current().rows.at(-1).state"),'paused')
+ assert.match(h.run("current().rows.at(-1).body"),/不会自动重试/)
+ assert.equal(h.envelopes.some(x=>x.op==='quota'),false)
+ const row=h.run("current().rows.at(-1).id");const retry=h.run("retry("+JSON.stringify(row)+")")
+ assert.equal(h.requests().length,2);assert.equal(h.requests()[1].agent,'codebuddy')
+ assert.equal(h.requests()[0].model,h.requests()[1].model)
+ h.result({ok:true,text:'fixture recovery'});await retry
+ assert.equal(h.run("current().rows.at(-1).state"),'ok')
+})
+test('write failure remains uncertain and direct retry blocked until explicit review',async()=>{
+ const h=advisoryHarness('kimi');h.run("current().access='write'")
+ const first=h.send('unit task');assert.equal(h.requests()[0].readOnly,false)
+ h.result({ok:false,reason:'quota',text:'HTTP 429'});await first
+ const row=h.run("current().rows.at(-1).id")
+ await h.run("retry("+JSON.stringify(row)+")")
+ assert.equal(h.requests().length,1);assert.match(h.toasts.at(-1),/写入结果未确认/)
+})
+test('independent providers dispatch concurrently without quota lookup',async()=>{
+ const h=advisoryHarness('kimi'),first=h.send('first independent')
+ h.run("openLead('mcode')");const second=h.send('second independent')
+ assert.deepEqual(h.requests().map(x=>x.agent),['kimi','mcode'])
+ assert.equal(h.envelopes.some(x=>x.op==='quota'),false)
+ for(const x of h.requests())h.run("window.receive("+JSON.stringify({op:'result',id:x.id,started:true,ok:true,text:'fixture result'})+")")
+ await Promise.all([first,second])
+})
+
+// Deterministic coverage of every directed pair using production authorization,
+// handoff parser/choices, actual prompt construction and receipt construction.
+// This is not 30 provider calls and never substitutes for live process acceptance.
+const directedProviders=['codex','agy','kimi','mcode','claude','codebuddy']
+for(const lead of directedProviders) for(const partner of directedProviders) if(lead!==partner){
+ test('directed production route '+lead+' -> '+partner,()=>{
+  const z=policy(),rootMessage='ORIGINAL_PRIVATE_MARKER',attachment='ATTACHMENT_PRIVATE_MARKER',task='SCOPED_CHILD_TASK',result='CHILD_RESULT_MARKER'
+  const c=chat({lead,collaborate:true,roster:[partner],attachment:{text:attachment},rows:past()})
+  const r=z.buildRound(c,rootMessage,'route-turn')
+  const parent={id:'parent',turn:r.id,by:lead,kind:'reply',state:'run'}
+  assert.deepEqual(list(r.allowed),[lead,partner])
+  assert.deepEqual(list(r.targets),[])
+  assert.equal(r.writable,false)
+  assert.deepEqual(list(z.handoffChoices(c,r,parent)),[partner])
+  const action=z.parseHandoff(wrap('pair-nonce',partner,task),'pair-nonce')
+  assert.equal(action.to,partner);assert.equal(action.task,task)
+  assert.equal(z.inspectHandoff(wrap('stale-nonce',partner,task),'pair-nonce').kind,'none')
+  c.rows.push(parent)
+  const child={id:'child',turn:r.id,by:partner,kind:'delegation',parentId:parent.id,state:'ok',body:result}
+  c.rows.push(child)
+  assert.deepEqual(list(z.handoffChoices(c,r,child)),[],'ancestor is never an allowed loop-back dispatch')
+  const childPrompt=z.promptFor(c,r,task,'delegation',partner,lead,child,'child-nonce')
+  assert.match(childPrompt,/SCOPED_CHILD_TASK/)
+  assert.doesNotMatch(childPrompt,/ORIGINAL_PRIVATE_MARKER|ATTACHMENT_PRIVATE_MARKER|PRIVATE_OLD/)
+  parent.chain=[{child:child.id,before:'requested help'}]
+  const receipt=z.receiptPayloads(c,r,parent)
+  assert.equal(receipt.length,1);assert.equal(receipt[0].child.id,child.id)
+  assert.match(receipt[0].payload,/child.*CHILD_RESULT_MARKER/)
+  assert.ok(z.promptFor(c,r,'','reply',lead,'me',parent,'new-nonce').includes(receipt[0].payload))
+  const absent=z.buildRound(chat({lead,collaborate:true,roster:[]}),rootMessage)
+  assert.deepEqual(list(z.handoffChoices(c,absent,parent)),[])
+  const forbidden=z.buildRound(c,'不要找任何人')
+  assert.deepEqual(list(z.handoffChoices(c,forbidden,parent)),[])
+  const direct=chat({lead,recipients:[partner],recipientTasks:{[partner]:task},attachment:{text:attachment}})
+  const d=z.buildRound(direct,rootMessage)
+  assert.deepEqual(list(d.targets),[partner]);assert.deepEqual(list(d.needsRecipientTask),[])
+  const dPrompt=z.promptFor(direct,d,task,'help',partner,lead)
+  assert.match(dPrompt,/SCOPED_CHILD_TASK/);assert.doesNotMatch(dPrompt,/ORIGINAL_PRIVATE_MARKER|ATTACHMENT_PRIVATE_MARKER/)
+ })
+}

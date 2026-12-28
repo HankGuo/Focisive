@@ -89,6 +89,26 @@ let agy=Reply.parse(Data("{\"status\":\"error\",\"error\":{\"code\":\"RESOURCE_E
 check("adapter explicit failed machine event",agy.failed && quotaFailure(agy.body,"",failed:agy.failed,machineError:agy.stats["quotaError"] as? Bool==true),true)
 let normal=Reply.parse(Data("{\"status\":\"ok\",\"response\":\"429 is documented\"}".utf8),"agy")
 check("adapter actual success preserved",!normal.failed && !quotaFailure(normal.body,"",failed:normal.failed),true)
+let secretMarker="private-token=fixture-secret /Users/private/secret.json"
+let startupErrors:[(String,String)]=[
+    ("current_local_runtime_v2_migration_failed:sqlite:runtime-state:open:Could not locate the bindings file better_sqlite3.node","SQLite 原生依赖缺失"),
+    ("current_local_runtime_v2_migration_failed SQLITE_BUSY","数据库初始化失败"),
+    ("EPERM operation not permitted","本机文件权限错误"),
+    ("HTTP 401 Unauthorized","认证错误"),
+    ("selected model xyz does not exist or no access","当前模型不存在或不可访问"),
+    ("ECONNRESET socket hang up","网络连接或证书错误"),
+    ("unknown option --foo","不支持当前命令参数"),
+    ("arbitrary vendor error","原因暂未确认"),
+    ("failed to save record 40123","原因暂未确认")
+]
+for (raw,wanted) in startupErrors {
+    let diagnostic=safeCLIExitDiagnostic(raw+" "+secretMarker,exitCode:4)
+    check("safe CLI startup diagnosis "+wanted,diagnostic.contains(wanted) && diagnostic.contains("退出码 4") && !diagnostic.contains(secretMarker) && !diagnostic.contains("fixture-secret") && !diagnostic.contains("/Users/private"),true)
+}
+let fallback=Reply.parse(Data(),"mcode")
+check("missing machine result classified without raw stderr",fallback.failed && genericCLIReplyFailure(fallback.body),true)
+check("structured valid response is not generic failure",!genericCLIReplyFailure(normal.body),true)
+check("empty stderr preserves actual exit code and unknown reason",safeCLIExitDiagnostic("",exitCode:70).contains("退出码 70"),true)
 print("LIFECYCLE",lifecyclePass,"PASS",lifecycleFail,"FAIL")
 print("CLASSIFIER",classifierPass,"PASS",classifierFail,"FAIL")
 if lifecycleFail>0 || classifierFail>0 {exit(1)}

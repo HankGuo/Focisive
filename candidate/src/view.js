@@ -63,7 +63,7 @@ function tasks(openOnly=false){
  }
  return list.sort((a,b)=>b.ts-a.ts)
 }
-const label=x=>x.reason==='billing'?'需确认费用':({busy:'正在执行',queued:'排队中',paused:'额度暂停',blocked:'等待上一步',waiting:'等待伙伴回信',fail:'需要处理',stopped:'已中断',ok:'已回复'}[x.state]||'')
+const label=x=>({busy:'正在执行',queued:'排队中',paused:'额度暂停',blocked:'等待上一步',waiting:'等待伙伴回信',fail:'需要处理',stopped:'已中断',ok:'已回复'}[x.state]||'')
 function finalRow(rows){return [...rows].reverse().find(x=>['reply','summary'].includes(x.kind)&&x.state==='ok'&&!x.obsolete&&!x.partial)}
 function taskStatus(rows,id){
  if(isDraining(id))return '正在停止 · 等待进程退出'
@@ -141,23 +141,13 @@ function paintQuickTasks(work){
 const levelNames={none:'关闭',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最大',ultra:'Ultra',persistent:'持续'}
 const levelName=e=>levelNames[e]||'默认'
 const modelName=p=>p.label||'CLI 默认'
-const quotaErrors={
- unsupported:'此版本没有账号额度命令，请到 CodeBuddy 个人主页查看可用积分。',
- api:'当前为 API 计费，CLI 没有返回套餐余量。请向实际计费的服务商查询。',
- trust:'CLI 需要确认工作区信任。请在终端确认后刷新。',
- missing:'未找到客户端或本机查询组件。',unconfirmed:'未识别内置 /usage，已停止。请在终端检查版本。',
- timeout:'查询超时，请稍后重试。',account:'无法获取当前账号的额度，请检查 CLI 登录与计费方式。',
- busy:'本机正在工作，稍后可重新查询。',permission:'本机安全策略阻止了额度查询所需的运行资源，余量未确认。请在原 CLI 核对。',config:'无法确认官方默认 ChatGPT 账号配置，未读取额度。',migration:'原 CLI 的本地运行状态迁移被安全策略阻止。请先在原 CLI 检查或完成迁移，再刷新额度。',ended:'CLI 提前退出，未收到额度数据；不等于 0%。请在终端核对。',overflow:'额度查询输出过多，已停止，余量未确认。',cancel:'额度查询已取消，余量未确认。',unknown:'CLI 未回报账号额度，请在终端核对。'
-}
+const quotaErrors={unsupported:'无法查询额度。',api:'CLI 报告为 API 计费，未提供套餐余量。'}
 function quotaSummary(id){
  const data=quotas.get(id)
- if(id==='codebuddy')return '在官网查看积分 ↗'
+ if(id==='codebuddy')return '无法查询额度'
  if(querying(id))return quotaJob?.agent===id?'正在查询账号额度…':'等待查询…'
- const held=quotaGate(id)
- if(held.blocked){if(held.kind!=='zero')return 'CLI 限额 · 待刷新确认';return (data&&!data.error&&!expired(data)?'已确认 0%':'先前确认 0%')+(held.reset&&held.reset<=Date.now()?' · 待刷新确认':held.reset?' · 待重置':' · 未知重置时间')}
- if(typeof knownApiBilling==='function'&&knownApiBilling(id))return data?.error==='api'?'API 计费 · 无套餐数据':'先前已确认 API 计费'
- if(!data)return '账号未核实 · 查询'
- if(data.error)return data.error==='api'?'API 计费 · 无套餐数据':data.error==='ended'?'CLI 已退出 · 余量未确认':data.error==='permission'?'权限阻止 · 余量未确认':data.error==='config'?'账号配置未确认':data.error==='migration'?'需检查 CLI 迁移 · 余量未确认':'未查到余量 · 重试'
+ if(!data)return '额度 · 查询'
+ if(data.error)return data.error==='api'?'API 计费 · 无套餐数据':'无法查询额度'
  if(expired(data))return '余量已过期 · 刷新'
  let rows=data.rows
  if(id==='agy'){
@@ -173,15 +163,13 @@ function quotaSummary(id){
 function expired(q){return q?.rows?.some(x=>x.reset&&x.reset<=Date.now())||Date.now()-q?.at>5*60000}
 function metricsFor(id){
  const q=quotas.get(id),working=querying(id)
- const action=id==='codebuddy'?btn('creditPage','去个人主页 ↗'):`<button data-do="quota" data-id="${id}" ${working?'disabled':''}>${working?'查询中…':'刷新额度'}</button>`
- const held=quotaGate(id),holdNotice=held.blocked?'<p class="quotaHoldNotice">'+safe(held.message)+'</p>':''
- const apiNotice=typeof knownApiBilling==='function'&&knownApiBilling(id)&&q?.error!=='api'?'<small>先前已确认该 CLI 为 API 计费，当前没有新的可信套餐凭据；本轮使用须明确确认费用。</small>':''
- const header=`<div class="quotaHead"><b>账号余量</b>${action}</div>`+holdNotice+apiNotice
+ const action=id==='codebuddy'?'':`<button data-do="quota" data-id="${id}" ${working?'disabled':''}>${working?'查询中…':'刷新额度'}</button>`
+ const header='<div class="quotaHead"><b>账号余量（可选）</b>'+action+'</div>'
  if(id==='codebuddy')return header+'<small>'+quotaErrors.unsupported+'</small>'
  if(working)return header+'<small>'+safe(quotaSummary(id))+'</small>'
- if(!q)return header+'<small>尚未查询，额度与计费方式未确认。可按需读取本机 CLI 登录账号，也可发送 /usage。</small>'
- if(q.error)return header+'<small>'+safe(quotaErrors[q.error]||quotaErrors.unknown)+'</small>'
- if(expired(q))return header+'<small>'+(held.blocked?'上次查询已过期，但此前确认的限额暂停仍保留；重置时间到后也须刷新并确认正余额才能继续。':'上次结果已过期，刷新后查看当前余量。')+'</small>'
+ if(!q)return header+'<small>尚未查询，可按需刷新。任务使用当前 CLI 配置；实际用量与计费由 CLI 决定。</small>'
+ if(q.error)return header+'<small>'+safe(quotaErrors[q.error]||'无法查询额度。')+'</small>'
+ if(expired(q))return header+'<small>上次查询已过期。</small>'
  const groups=[...new Set(q.rows.map(r=>r.group||''))]
  function bar(r){
    const reset=r.reset?new Date(r.reset).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):''
@@ -194,13 +182,13 @@ function metricsFor(id){
 function contactRow(id,c,sub,busy,missing,unread,activeText){
  const p=profile(id)
  const label=modelName(p).replace(/\s+\((?:Low|High|XHigh|Medium|Max)\)$/i,'')
- const title=[nameOf(id),sub,localEntries?.[id],(p.model?'请求模型（未验真） ':'CLI 本机配置 ')+modelName(p),'请求思考强度 '+levelName(p.level)+' · 非服务端实测',p.role?'角色 '+p.role:''].filter(Boolean).join('\n')
+ const title=[nameOf(id),sub,localEntries?.[id],(p.model?'请求模型（未验真） ':'CLI 本机配置 ')+modelName(p),'请求思考强度 '+levelName(p.level)+' · 非服务端实测',''].filter(Boolean).join('\n')
  return `<div class="contactRow"><button class="person ${id===c?.lead?'selected':''}" aria-pressed="${id===c?.lead}" data-do="contact" data-id="${id}" title="${safe(title)}">${avatar(id)}<span class="preview">
  <span class="nameLine"><strong>${nameOf(id)}</strong>${busy?spinner:unread?'<i class="unread"></i>':''}<small class="${busy?'highlight':'warn'}">${safe(missing?'':activeText)}</small></span>
  <span class="choiceLine">${missing?'<span class="warn">未找到本机命令</span>':'<span>'+safe(label)+'</span><span title="本机设置，非服务端验证">设定 '+safe(levelName(p.level))+'</span>'}</span>
  <small class="spacerLine" aria-hidden="true"></small></span></button>
- <button class="usageLine" data-do="${id==='codebuddy'?'creditPage':'checkQuota'}" data-id="${id}" title="查看 ${nameOf(id)} 账号余量和重置时间">${safe(quotaSummary(id))}</button>
- <button class="profileAction" data-do="profile" data-id="${id}" aria-label="${nameOf(id)} 模型、人设和额度" title="模型、人设和额度">${icon('tune',15)}</button></div>`
+ <button class="usageLine" data-do="checkQuota" data-id="${id}" title="查看 ${nameOf(id)} 账号余量和重置时间">${safe(quotaSummary(id))}</button>
+ <button class="profileAction" data-do="profile" data-id="${id}" aria-label="${nameOf(id)} 模型与思考强度" title="模型与思考强度">${icon('tune',15)}</button></div>`
 }
 function inspector(id){
  if(!ids.includes(id))return
@@ -214,13 +202,11 @@ function inspector(id){
  <input id="modelInput" hidden aria-label="模型 ID" maxlength="128" spellcheck="false" placeholder="填写该 CLI 接受的模型 ID">
  <div class="field"><label for="effortChoice">思考强度</label><select id="effortChoice"></select></div>
  <small>${id==='kimi'?'Kimi 的思考强度由本机配置决定。':''}这是请求设置，不代表服务端已验证支持该模型或执行了相应思考强度。候选以实际 CLI 支持为准；只影响定焦的新任务。</small>
- <label for="persona">常用人设 <span>可留空，沿用原有设定</span></label>
- <textarea id="persona" rows="2" maxlength="240" placeholder="例如，作为测试工程师，优先检查边界与异常路径。"></textarea>
  <small class="warn" role="alert" id="profileError"></small>
  <div class="usageBlock"><div id="metrics">${metricsFor(id)}</div></div>
  </div>`,btn('close','取消')+btn('saveProfile','保存设置',id,'primary'))
  const select=$('#modelChoice'),custom=$('#modelInput'),effort=$('#effortChoice')
- select.value=p.model;$('#persona').value=p.role
+ select.value=p.model
  function levels(value){
    const list=strengths(id,select.value==='custom!'?custom.value.trim():select.value)
    effort.innerHTML=`<option value="">跟随 CLI${h.effort?' · '+levelName(h.effort):''}</option>`+list.map(x=>`<option value="${safe(x)}">${safe(levelName(x))} · ${safe(x)}</option>`).join('')
@@ -232,7 +218,7 @@ function inspector(id){
 }
 function commitProfile(id){
  const v=$('#modelChoice').value,model=v==='custom!'?$('#modelInput').value.trim():v
- if((v==='custom!'&&!model)||!setProfile(id,model,$('#effortChoice').value,$('#persona').value)){
+ if((v==='custom!'&&!model)||!setProfile(id,model,$('#effortChoice').value,profile(id).role)){
    $('#profileError').textContent='请填写有效模型 ID，不能带空格或命令参数。';return
  }
  if(current()){delete current().apiConsent;save()}
@@ -309,13 +295,12 @@ function message(row,c){
  }
  const tag=row.archived?'已结束等待':row.obsolete?'此前结果':row.kind==='review'?'主控复核':row.kind==='plan'?'分工':row.kind==='summary'?(row.partial?'阶段汇总':'主控汇总'):row.kind==='help'?(row.from?'接替 '+nameOf(row.from):'协作'):row.kind==='delegation'?'协助 '+nameOf(row.source):''
  const id=safe(row.id),draining=isDraining(row.turn),dis=runs.has(row.turn)||draining?'disabled':''
- const manual=row.state==='paused'&&row.reason==='quota'&&typeof manualQuotaEligibility==='function'?manualQuotaEligibility(c,row,false):null
  let body=''
  if(row.state==='ok')body='<div class="text">'+messageText(row.body)+'</div>'
  else if(row.archived)body='<small>未继续此步骤</small>'
  else if(['busy','queued','blocked','waiting'].includes(row.state))body=`<div class="waiting">${row.state==='busy'?spinner:''}${row.state==='queued'?queueLabel(row):label(row)}${row.state==='busy'?'<span data-ts="'+Number(row.started)+'"></span>':''}</div>`+processStatus(row)
- else body=`<div class="problem">${safe(row.body)}</div>${draining?'<small class="drainingMark">正在停止，等待命令真实退出；期间不能重试。停止不会撤销已完成的写入。</small>':''}${row.obsolete||row.archived||row.handled||row.kind==='delegation'?'':`<div class="recover"><button class="retry" data-do="${row.continuityMode==='native-unverified'?'portableRetry':'retry'}" data-id="${id}" ${dis}>${icon('retry',14)}${draining?'等待退出':row.continuityMode==='native-unverified'?'核对并便携重试':row.reason==='billing'?'确认计费后继续':row.state==='paused'?'恢复后继续':'重试'}</button>${row.state==='paused'&&row.reason==='quota'?`<button data-do="checkQuota" data-id="${safe(row.quotaAgent||row.by)}" ${dis}>刷新${row.quotaAgent&&row.quotaAgent!==row.by?' '+safe(nameOf(row.quotaAgent))+' ':''}额度</button>`:''}${manual?.allowed?`<button class="manualQuotaButton" data-do="manualQuota" data-id="${id}" title="官方余额与计费方式需本人确认，仅一次手动恢复" ${dis}>人工核对后恢复</button>`:''}${row.kind==='help'&&replacements(c,row).length?`<button data-do="swap" data-id="${id}" ${dis}>改派</button>`:''}</div>`}`
- return `<div class="row ${row.kind} ${row.obsolete?'obsolete':''}" data-row="${id}">${avatar(row.by)}<div class="content"><div class="meta">${nameOf(row.by)}<small>${row.passes>1?'第 '+row.pass+' 轮 · ':''}${tag}</small>${runInfo(row)}<time>${time(row.ts)}</time>${row.state==='ok'?`<button title="复制回复" aria-label="复制回复" class="copy" data-do="copy" data-id="${id}">${icon('copy',14)}</button>`:''}</div>${body}${mailStatus(row)}${row.manualQuotaAttempt?'<small class="manualQuotaBadge">用户人工核对，非额度验真 · 单次手动尝试</small>':''}${row.apiFeeAuthorized?'<small class="manualQuotaBadge">本轮 API 费用已授权 · 实际扣费未核实</small>':''}</div></div>`
+ else body=`<div class="problem">${safe(row.body)}</div>${draining?'<small class="drainingMark">正在停止，等待命令真实退出；期间不能重试。停止不会撤销已完成的写入。</small>':''}${row.obsolete||row.archived||row.handled||row.kind==='delegation'?'':`<div class="recover"><button class="retry" data-do="${row.continuityMode==='native-unverified'?'portableRetry':'retry'}" data-id="${id}" ${dis}>${icon('retry',14)}${draining?'等待退出':row.continuityMode==='native-unverified'?'核对并便携重试':'重试'}</button>${row.state==='paused'&&row.reason==='quota'?`<button data-do="checkQuota" data-id="${safe(row.quotaAgent||row.by)}" ${dis}>刷新${row.quotaAgent&&row.quotaAgent!==row.by?' '+safe(nameOf(row.quotaAgent))+' ':''}额度</button>`:''}${row.kind==='help'&&replacements(c,row).length?`<button data-do="swap" data-id="${id}" ${dis}>改派</button>`:''}</div>`}`
+ return `<div class="row ${row.kind} ${row.obsolete?'obsolete':''}" data-row="${id}">${avatar(row.by)}<div class="content"><div class="meta">${nameOf(row.by)}<small>${row.passes>1?'第 '+row.pass+' 轮 · ':''}${tag}</small>${runInfo(row)}<time>${time(row.ts)}</time>${row.state==='ok'?`<button title="复制回复" aria-label="复制回复" class="copy" data-do="copy" data-id="${id}">${icon('copy',14)}</button>`:''}</div>${body}${mailStatus(row)}</div></div>`
 }
 // Viewport-only history. Keep complete state for search, retry, context and persistence.
 // Window by whole turns so a user's request, delegated replies and final answer never split.
@@ -498,7 +483,7 @@ function setShares(c,list){c.shareRoster=[...new Set(list)].filter(id=>ids.inclu
 function policyHTML(c,r,recipients){
  const direct=(r.targets||[]).filter(id=>id!==c.lead),roster=(r.allowed||[]).filter(id=>id!==c.lead)
  const project=c.project||'独立对话文件夹'
- const api=typeof knownApiBilling==='function'?recipients.filter(id=>knownApiBilling(id)):[]
+ const api=recipients.filter(id=>quotas.get(id)?.error==='api')
  const shares=(r.shareRoster||[]).filter(id=>recipients.includes(id)&&id!==c.lead)
  const text=[r.writable?'可写：'+project:'',direct.length?'点名：'+direct.map(nameOf).join('、'):'',roster.length?'可转派：'+roster.map(nameOf).join('、'):'',shares.length?'原文共享：'+shares.map(nameOf).join('、'):'',api.length?'API 计费：'+api.map(nameOf).join('、'):''].filter(Boolean).join('；')
  return '<span title="'+safe(project)+'">'+safe(text)+'</span>'
@@ -548,18 +533,16 @@ function updateBox(){
  $('#attachment').hidden=!c.attachment&&!waitingForFile
  $('#attachment').innerHTML=waitingForFile?'正在读取附件…':c.attachment?fileCard(c.attachment)+(imageConflict?'<small>原图仅支持 Codex 单聊，请移除点名或图片。</small>':''):''
  const working=runsFor(c).length,missing=localEntries&&!localEntries[c.lead],n=box.value.length
- const quotaCommand=/^\/usage$/i.test(box.value.trim()),gate=quotaGate(c.lead,r.profiles[c.lead]),blocked=!following&&!quotaCommand&&gate.blocked
- const quotaWarnings=!following&&!quotaCommand?routeRecipients(c,r).map(id=>({id,gate:quotaGate(id)})).filter(x=>x.gate.blocked).map(x=>x.gate.message):[]
- const needsShare=r.needsRecipientTask||[]
- const warnings=[...(r.unresolved||[]).map(x=>'尚未添加 '+x+'，请先添加或修改点名。'),...quotaWarnings,...(needsShare.length?['请在本次授权中允许 '+needsShare.map(nameOf).join('、')+' 接收本轮原文。']:[]),...(blocked?['发送只保存为待恢复任务，不发起模型调用。']:[])]
+  const needsShare=r.needsRecipientTask||[]
+ const warnings=[...(r.unresolved||[]).map(x=>'尚未添加 '+x+'，请先添加或修改点名。'),...(needsShare.length?['请在本次授权中允许 '+needsShare.map(nameOf).join('、')+' 接收本轮原文。']:[])]
  $('#routeWarning').hidden=following||!warnings.length
  $('#routeWarning').textContent=warnings.join(' ')
  go.disabled=!!((!following&&(r.unresolved?.length||needsShare.length))||waitingForFile||imageConflict||(discovering&&!localEntries)||missing||!box.value.trim()||n>(following?3000:9000)||(following&&(!followActive||!!c.attachment)))
- go.title=blocked?'保存待恢复（不调用模型）':'发送';go.setAttribute('aria-label',go.title)
- go.classList.toggle('quotaHold',blocked)
- go.innerHTML=blocked?icon('clock',15)+'<span>保存待恢复</span>':icon('send',20)
+ go.title='发送';go.setAttribute('aria-label',go.title)
+ go.classList.remove('quotaHold')
+ go.innerHTML=icon('send',20)
  box.placeholder=following?'补充当前任务…':working?'可继续发消息，每条独立执行':'给 '+nameOf(c.lead)+' 发消息'
- $('#hint').textContent=following?'补充原任务':discovering?'检测中':missing?'未找到主控':blocked?(gate.kind==='zero'?'额度耗尽':'额度暂停'):n>9000?'超出 '+(n-9000)+' 字':n>7000?n+' / 9000':working?'另发一条':'⇧ Enter 换行'
+ $('#hint').textContent=following?'补充原任务':discovering?'检测中':missing?'未找到主控':n>9000?'超出 '+(n-9000)+' 字':n>7000?n+' / 9000':working?'另发一条':'⇧ Enter 换行'
  const access=$('#access')
  const rosterCount=(r.allowed||[]).filter(id=>id!==c.lead).length
  $('#authorityText').textContent=following?'沿用原权限':('权限 · '+(r.writable?'可写':'只读'))+(rosterCount?' · 转派 '+rosterCount:'')
@@ -733,27 +716,10 @@ function details(c){
  show(nameOf(c.lead)+' · 对话选项',`<div class="choices">${btn('settings',icon('settings')+'上下文与协作设置')}${btn('inspect',icon('folder')+'查看项目改动')}${btn('progress',icon('clock')+'任务进度')}${btn('history',icon('search')+'查找历史消息')}${btn('cut',icon('write')+'从这里隔开上下文')}</div><small>隔开后保留消息和共享说明，后续请求不再引用之前的私聊。</small><div class="deleteMember">${btn('removeMember','删除伙伴',c.lead)}<small>${memberBusy(c.lead)?'任务结束后可删除':'保留本机聊天记录'}</small></div>`)
  $('[data-do="cut"]').disabled=!c.rows.slice(c.cuts?.at(-1)||0).some(x=>x.by==='me')
 }
-let apiBillingPrompt=null,manualQuotaPrompt=null
-function approvalsOf(requirements){return requirements.map(x=>({agent:x.agent,epoch:x.epoch,mode:x.mode||'api'})).sort((a,b)=>a.agent.localeCompare(b.agent))}
-function billingApprovalPanel(c,requirements,request){
- const shown=approvalsOf(requirements)
- apiBillingPrompt={chat:c.id,text:box.value,shown,...request}
- const providers=shown.map(x=>`<li>${avatar(x.agent)}<b>${safe(nameOf(x.agent))}</b><span>${x.mode==='unknown'?'计费未核实':'API 计费'}</span></li>`).join('')
- show('确认本轮计费',`<div class="policyDialog"><p>以下成员没有已确认的可用套餐额度。本轮可能产生费用（包括协作及续接）。</p><ul class="apiBillingList">${providers}</ul><label class="policyCheck"><input type="checkbox" id="apiBillingAgree"><span>我已核对所列账号及计费方式，同意本轮可能产生的费用。</span></label><small>API 按轮确认；未核实计费的确认仅限本轮；换任务、刷新或换模型须重新确认。不会主动切换计费方式，也不代表账号已验真。</small></div>`,btn('close','取消')+btn('apiBillingConfirm','确认本轮潜在费用','','primary'))
- const ask=$('#apiBillingAgree'),confirm=$('[data-do=apiBillingConfirm]');confirm.disabled=true;ask.onchange=()=>{confirm.disabled=!ask.checked}
-}
-function mergeBillingApprovals(prior,shown){return [...new Map([...(Array.isArray(prior)?prior:[]),...shown].map(x=>[x.agent,x])).values()]}
 function submitBox(){
  if(go.disabled)return
- const c=current(),input=box.value;if(!c)return
- if(!c.followup&&!/^\/usage$/i.test(input.trim())&&typeof apiBillingRequirements==='function'){
-   const r=buildRound(c,input)
-   if(!quotaGate(c.lead,r.profiles[c.lead]).blocked){
-     const needs=apiBillingRequirements(c,r)
-     if(needs.length){billingApprovalPanel(c,needs,{kind:'send'});return}
-   }
- }
- submit(input)
+ const c=current();if(!c)return
+ submit(box.value)
 }
 let uncertainWriteReview=null
 function retryWithBilling(c,row,replacement=null,latest=false,portableOnly=false,writeReviewed=false){
@@ -764,42 +730,15 @@ function retryWithBilling(c,row,replacement=null,latest=false,portableOnly=false
    return
  }
  if(!row||isDraining(row.turn)||runs.has(row.turn)){toast('请先等旧进程退出。');return}
- const needs=typeof apiRetryRequirements==='function'?apiRetryRequirements(c,row,replacement,latest):[]
- if(needs.length){billingApprovalPanel(c,needs,{kind:'retry',rowId:row.id,replacement,latest,portableOnly,writeReviewed});return}
  retry(row.id,replacement,latest,false,[],portableOnly,writeReviewed)
-}
-function confirmBilling(c){
- const p=apiBillingPrompt
- if(!p||p.chat!==c?.id||!$('#apiBillingAgree')?.checked){sheet.close();apiBillingPrompt=null;toast('未确认 API 费用，未发出请求。');return}
- if(p.kind==='send'){
-   if(box.value!==p.text){sheet.close();apiBillingPrompt=null;toast('本条消息已变化，请重新确认费用。');return}
-   const r=buildRound(c,box.value),needs=apiBillingRequirements(c,r)
-   if(quotaGate(c.lead,r.profiles[c.lead]).blocked){sheet.close();apiBillingPrompt=null;submitBox();return}
-   if(JSON.stringify(approvalsOf(needs))!==JSON.stringify(p.shown)){sheet.close();apiBillingPrompt=null;toast('已知计费范围发生变化，请重新发送并确认。');return}
-   c.apiConsent=mergeBillingApprovals(c.apiConsent,p.shown);if(typeof rememberSessionBillingChecks==='function')rememberSessionBillingChecks(p.shown);save();sheet.close();apiBillingPrompt=null;submitBox();return
- }
- const row=c.rows.find(x=>x.id===p.rowId),needs=row?apiRetryRequirements(c,row,p.replacement,p.latest):[]
- if(!row||isDraining(row.turn)||runs.has(row.turn)||JSON.stringify(approvalsOf(needs))!==JSON.stringify(p.shown)){sheet.close();apiBillingPrompt=null;toast('任务或计费状态已变化，未发出请求；请重新检查。');return}
- if(typeof rememberSessionBillingChecks==='function')rememberSessionBillingChecks(p.shown);sheet.close();apiBillingPrompt=null;retry(row.id,p.replacement,p.latest,false,p.shown,!!p.portableOnly,p.writeReviewed===true)
-}
-function manualQuotaPanel(c,row){
- const eligible=row&&manualQuotaEligibility(c,row,false)
- if(!eligible?.allowed||isDraining(row.turn)||runs.has(row.turn)){toast('当前不能人工恢复；请刷新额度并核对任务状态。');return}
- const api=eligible.mode==='api'
- const needsWriteReview=writeRetryNeedsReview(c,row)
- manualQuotaPrompt={chat:c.id,row:row.id,agent:eligible.agent,mode:eligible.mode,epoch:typeof knownApiBilling==='function'?knownApiBilling(eligible.agent)?.epoch:null,needsWriteReview}
- show('人工核对后恢复',`<div class="policyDialog"><p><b>${safe(nameOf(eligible.agent))}</b> 的额度查询未取得可验证余额，且没有明确冻结的 0% 窗口。只有本人到该厂商官方账户/CLI 确认后才能继续。</p><small>${safe(eligible.message||'余额未知，尚未验真。')}</small><label class="policyCheck"><input type="checkbox" id="manualQuotaBalance"><span>我已在厂商官方渠道核对，当前账户或可用额度确实可用。</span></label><label class="policyCheck"><input type="checkbox" id="manualQuotaBilling"><span>${api?'我已核对该 CLI 使用 API 计费，明确同意本次可能产生 API 费用。':'我已核对该 CLI 当前账号和实际计费方式，确认愿意承担本次消耗，不会误用另付费 API。'}</span></label>${needsWriteReview?'<label class="policyCheck"><input type="checkbox" id="manualWriteReviewed"><span>已核对已有产物并同意重新执行写任务。</span></label>':''}<small>仅按原任务设置重试这一步一次，不清除其他额度挂起，不把余额标为已验真，也不会自动重试或主动切换计费来源。实际 CLI 可能消耗额度或计费。${api?'这是 API 计费，不是已核验的套餐额度。':''}</small></div>`,btn('close','取消')+btn('manualQuotaConfirm','我已核对并同意本次手动重试',row.id,'primary'))
- const refresh=()=>{$('[data-do=manualQuotaConfirm]').disabled=!$('#manualQuotaBalance').checked||!$('#manualQuotaBilling').checked||(needsWriteReview&&!$('#manualWriteReviewed')?.checked)}
- $('#manualQuotaBalance').onchange=refresh;$('#manualQuotaBilling').onchange=refresh;if(needsWriteReview)$('#manualWriteReviewed').onchange=refresh;refresh()
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-do]');if(!b||b.disabled||!loaded)return
  const c=current(),id=b.dataset.id,row=c?.rows.find(x=>x.id===id)
  switch(b.dataset.do){
  case 'quota':refreshQuota(id);break
- case 'checkQuota':inspector(id);refreshQuota(id);break
+ case 'checkQuota':inspector(id);if(id!=='codebuddy')refreshQuota(id);break
  case 'allQuota':refreshQuota();break
- case 'creditPage':bridge({op:'creditPage'});break
  case 'profile':inspector(id);break
  case 'saveProfile':commitProfile(id);break
  case 'roles':rolePanel();break
@@ -874,13 +813,6 @@ document.addEventListener('click',e=>{
    const p=uncertainWriteReview
    if(!p||!row||p.chat!==c.id||p.row!==row.id||!$('#writeReviewChecked')?.checked||isDraining(row.turn)||runs.has(row.turn)){sheet.close();uncertainWriteReview=null;toast('写入核对或任务状态发生变化，未发出请求。');break}
    sheet.close();uncertainWriteReview=null;retryWithBilling(c,row,p.replacement,p.latest,p.portableOnly,true);break
- }
- case 'apiBillingConfirm':confirmBilling(c);break
- case 'manualQuota':manualQuotaPanel(c,row);break
- case 'manualQuotaConfirm':{
-   const eligible=row&&manualQuotaEligibility(c,row,false),p=manualQuotaPrompt,epoch=eligible&&typeof knownApiBilling==='function'?knownApiBilling(eligible.agent)?.epoch:null
-   if(!row||!p||p.chat!==c.id||p.row!==row.id||!$('#manualQuotaBalance')?.checked||!$('#manualQuotaBilling')?.checked||!eligible?.allowed||p.agent!==eligible.agent||p.mode!==eligible.mode||p.epoch!==epoch||(writeRetryNeedsReview(c,row)&&!$('#manualWriteReviewed')?.checked)){sheet.close();manualQuotaPrompt=null;toast('人工恢复或计费条件已变化，未发出任何请求。');break}
-   const reviewed=$('#manualWriteReviewed')?.checked===true;sheet.close();manualQuotaPrompt=null;retry(row.id,null,false,true,[],false,reviewed);break
  }
  case 'portableRetry':
    if(row&&!isDraining(row.turn))show('原生会话未确认','<p>没有取得匹配的原生续接回执，不会自动重发。你可以改用便携上下文重新尝试本步骤。</p>'+(!row.readOnly?'<small>上次可能已经写入文件。请先查看已有改动；重试不会撤销旧操作。</small>':''),btn('close','取消')+(!row.readOnly?btn('inspect','查看项目改动'):'')+btn('confirmPortable','改用便携上下文重试',id,'primary'));break

@@ -12,13 +12,14 @@
  const failClass=row=>row?.reason||(/额度|限流|quota|429/i.test(row?.body||'')?'quota':/信任|trust/i.test(row?.body||'')?'trust':/权限|permission|sandbox|operation not permitted/i.test(row?.body||'')?'permission':/登录|auth|401/i.test(row?.body||'')?'auth':'cli_error');
  function hasFreshIncludedQuota(id){
    const q=quotas.get(id);
-   if(!q||q.error||typeof q.binding!=='string'||!q.binding||expired(q)||!Number.isFinite(q.at)||q.at>Date.now()||Date.now()-q.at>5*60000||!Array.isArray(q.rows)||!q.rows.length)return false;
+   if(!q||q.error||expired(q)||!Number.isFinite(q.at)||q.at>Date.now()||Date.now()-q.at>5*60000||!Array.isArray(q.rows)||!q.rows.length)return false;
    const rows=id==='agy'?q.rows.filter(x=>/gemini/i.test(x.group||'')):q.rows;
    const short=rows.some(x=>x.name==='5 小时'||x.name==='当前窗口'||(id==='kimi'&&x.name==='每周'));
    return short&&rows.every(r=>Number.isFinite(r.left)&&r.left>0);
  }
- const modelFor=id=>id==='agy'?'gemini-4-hydrogen-low':id==='kimi'?'kimi-code/k3.2-flash':'';
+ const modelFor=id=>realAcceptanceSpec.configured?(id==='claude'?realAcceptanceSpec.configuredModel||'':''):id==='agy'?'gemini-4-hydrogen-low':id==='kimi'?'kimi-code/k3.2-flash':'';
  function profileViaUI(id){
+   if(realAcceptanceSpec.configured&&!modelFor(id)){assert(id+' original CLI default model and effort unchanged',!profile(id).model&&!profile(id).effort);return}
    document.querySelector('[data-do=profile][data-id="'+id+'"]').click();
    const model=modelFor(id);
    if(model){
@@ -26,14 +27,14 @@
      if([...select.options].some(o=>o.value===model)){select.value=model;select.onchange();}
      else{select.value='custom!';select.onchange();const input=document.querySelector('#modelInput');input.value=model;input.oninput();}
    }
-   if(id!=='kimi'){const select=document.querySelector('#effortChoice');if([...select.options].some(o=>o.value==='low'))select.value='low'}
+   if(realAcceptanceSpec.configured){document.querySelector('#effortChoice').value=''}else if(id!=='kimi'){const select=document.querySelector('#effortChoice');if([...select.options].some(o=>o.value==='low'))select.value='low'}
    document.querySelector('[data-do=saveProfile]').click();
-   assert(id+' requested profile saved via UI (not remotely attested)',profile(id).model===model&&!sheet.open);
+   assert(id+' requested profile saved via UI (not remotely attested)',profile(id).model===model&&!sheet.open&&(!realAcceptanceSpec.configured||!profile(id).effort));
  }
  function gate(idsToTest){
    for(const id of idsToTest){
-     const expected=id==='agy'?realAcceptanceSpec.expectedAgy:realAcceptanceSpec.expectedExe;
-     if(!hasFreshIncludedQuota(id)){log('BLOCKED '+id+' included quota unknown, exhausted, expired or gated; no inference request',true);return false}
+     const expected=realAcceptanceSpec.configured?realAcceptanceSpec.expectedConfigured?.[id]:id==='agy'?realAcceptanceSpec.expectedAgy:realAcceptanceSpec.expectedExe;
+     if(!realAcceptanceSpec.configured&&!hasFreshIncludedQuota(id)){log('BLOCKED '+id+' included quota unknown, exhausted, expired or gated; no inference request',true);return false}
      if(!expected||localEntries?.[id]!==expected){log('BLOCKED '+id+' discovered executable differs from preflight PATH; no inference request',true);return false}
    }
    return true
@@ -43,7 +44,7 @@
  }
  async function dual(){
    const nativeMode=realAcceptanceSpec.mode==='--agy-codex-native';
-   const lead=nativeMode?'agy':'codex',partner=nativeMode?'codex':'agy';
+   const lead=realAcceptanceSpec.configured?realAcceptanceSpec.lead:nativeMode?'agy':'codex',partner=realAcceptanceSpec.configured?realAcceptanceSpec.partner:nativeMode?'codex':'agy';
    if(!gate([lead,partner]))return;
    assert('expected actual lead selected',current().lead===lead);
    profileViaUI(lead);profileViaUI(partner);
@@ -103,18 +104,31 @@
    if(!gate([id]))return;
    assert('selected real lead, preflight-matched executable and isolated project',current().lead===id&&current().project===realAcceptanceSpec.path&&!!localEntries?.[id]);
    profileViaUI(id);
-   const sentinel='FOCISIVE_REAL_'+id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_OK';
+   const sentinel=realAcceptanceSpec.singleSentinel||'FOCISIVE_REAL_'+id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_OK';
    const chat=current(),input=document.querySelector('#box');
    input.value='只读。请仅原样返回以下校验码，不要调用任何文件或网络工具，不要写入，不要转派：'+sentinel;
    draft();
    assert('UI submit is available for read-only request',!document.querySelector('#go').disabled);
    document.querySelector('#go').click();
    assert('one real task issued through production bridge',await until(()=>chat.rows.some(x=>x.by==='me')&&chat.rows.some(x=>x.by!== 'me'),8000));
-   if(!(await until(()=>!runs.size,70000))){
+   if(!(await until(()=>!runs.size,realAcceptanceSpec.mcodeStreamDiagnostic?300000:realAcceptanceSpec.configured&&id==='kimi'?150000:70000))){
      stopActive(chat);log('FAIL real task timeout; no retry',true);return;
    }
    const results=chat.rows.filter(x=>x.by!=='me'&&x.kind!=='delegation'),row=results.at(-1);
-   log('REAL_RESULT '+JSON.stringify({who:id,status:row?.state||'missing',sentinelMatch:row?.body?.trim()===sentinel,requested:modelFor(id)||'(CLI default)',actual:row?.actual||'(not attested)',effortRequested:id==='kimi'?'CLI default':'low',reason:row?.state==='ok'?'':failClass(row),count:results.length}));
+   log('REAL_RESULT '+JSON.stringify({who:id,status:row?.state||'missing',sentinelMatch:row?.body?.trim()===sentinel,requested:modelFor(id)||'(CLI default)',actual:row?.actual||'(not attested)',effortRequested:realAcceptanceSpec.configured||id==='kimi'?'CLI default':'low',reason:row?.state==='ok'?'':failClass(row),count:results.length}));
+   if(realAcceptanceSpec.mcodeStreamDiagnostic){
+     assert('one real diagnostic result reached UI without repeated request',results.length===1&&!!row&&!runs.size&&!active.size&&!pending.size);
+     log('MCODE_DIAGNOSTIC_UI '+JSON.stringify({state:row.state,reason:row.state==='ok'?'':failClass(row),launched:row.launched===true}));
+     log('FINISH REAL_ACCEPTANCE stream diagnostic only; actual event counts and process exit must be checked, not a production JSON-mode PASS',true);
+     return
+   }
+   if(realAcceptanceSpec.configured&&row?.state!=='ok'){
+     assert('one terminal configured-route task with error visible, no automatic repeat',results.length===1&&['paused','fail'].includes(row?.state)&&!runs.size&&!active.size&&!pending.size&&!!row.body?.trim());
+     assert('actual terminal row visible in native UI',!!document.querySelector('#messages [data-row="'+row.id+'"]'));
+     log('REAL_TERMINAL '+JSON.stringify({who:id,state:row.state,reason:failClass(row),launched:row.launched===true}));
+     log('FINISH REAL_ACCEPTANCE configured route terminal state; shell verifies actual native evidence, not a successful canary',true);
+     return
+   }
    assert('exact one genuine remote reply (no repeated inference)',results.length===1&&row?.state==='ok'&&row.body.trim()===sentinel);
    assert('result is visible in actual user-facing message DOM',document.querySelector('#messages')?.textContent.includes(sentinel));
    log('FINISH REAL_ACCEPTANCE one live provider call only',true);
@@ -161,6 +175,54 @@
    assert('independent original Agy result still visible',current()===chatA&&document.querySelector('#messages')?.textContent.includes('FQINDEPENDENT_AGY_OK'));
    log('INDEPENDENT_RESULT '+JSON.stringify({agy:a.state,codex:b.state,cancelAttempted}));
    log('FINISH REAL_ACCEPTANCE two independent real calls; shell verifies process overlap/cancel and persistence',true)
+ }
+ async function configuredIndependent(){
+   const survivor=realAcceptanceSpec.lead,target=realAcceptanceSpec.partner,sentinels=realAcceptanceSpec.independentSentinels;
+   if(!gate([survivor,target]))return;
+   assert('two distinct operator-reviewed installed CLI routes',survivor!==target&&!!sentinels?.[survivor]&&!!sentinels?.[target]);
+   assert('configured independent actual survivor selected',current()?.lead===survivor&&current().project===realAcceptanceSpec.path);
+   profileViaUI(survivor);profileViaUI(target);
+   const chatA=current(),users=chat=>chat.rows.filter(r=>r.kind==='user');
+   const reply=(chat,turn)=>chat.rows.find(r=>r.by===chat.lead&&r.turn===turn&&r.kind==='reply');
+   const submit=async(chat,code)=>{
+     const input=document.querySelector('#box');
+     input.value='只读。只原样回复以下校验码，不读写文件、不转派、不调用任何工具：'+code;
+     draft();
+     const round=buildRound(chat,input.value);
+     assert('configured independent '+chat.lead+' read-only and no helper',!round.writable&&!round.targets.length&&!round.allowed.length&&!document.querySelector('#go').disabled);
+     document.querySelector('#go').click();
+     assert('configured independent '+chat.lead+' sent through actual UI',await until(()=>users(chat).length===1,8000));
+     return users(chat)[0]
+   };
+   const first=await submit(chatA,sentinels[survivor]);
+   const button=document.querySelector('[data-do=contact][data-id="'+target+'"]');
+   assert('second actual CLI contact is selectable',!!button&&!button.disabled);
+   button.click();
+   const chatB=current();
+   assert('configured two separate leads and conversations',chatB!==chatA&&chatB?.lead===target&&chatA.project===chatB.project);
+   const second=await submit(chatB,sentinels[target]);
+   assert('configured two independent original turns',first.turn!==second.turn);
+   // Native progress marks actual Process.run(); renderer launched/busy alone
+   // can precede the real process start and must not certify overlap.
+   const live=(chat,turn)=>runs.has(turn)&&['started','activity'].includes(reply(chat,turn)?.nativePhase);
+   const simultaneous=await until(()=>live(chatA,first.turn)&&live(chatB,second.turn)||!runs.has(first.turn)||!runs.has(second.turn),15000);
+   let cancelAttempted=false;
+   if(simultaneous&&live(chatA,first.turn)&&live(chatB,second.turn)){
+     const stop=document.querySelector('[data-do=halt][data-id="'+chatB.id+'|'+second.turn+'"]');
+     assert('target has separate actual UI stop control',!!stop&&!stop.disabled);
+     stop.click();cancelAttempted=true;
+   }
+   if(!(await until(()=>!runs.size&&!active.size&&!pending.size,140000))){
+     stopActive(chatA);stopActive(chatB);log('FAIL configured independent task drain timed out; no replay',true);return
+   }
+   const a=reply(chatA,first.turn),b=reply(chatB,second.turn);
+   assert('surviving CLI exact actual result unaffected',a?.state==='ok'&&a.body.trim()===sentinels[survivor]);
+   assert('target terminal is stopped or exact independent completion',b?.state==='stopped'||b?.state==='ok'&&b.body.trim()===sentinels[target]);
+   assert('target terminal visible in original native UI',!!document.querySelector('#messages [data-row="'+b.id+'"]'));
+   document.querySelector('[data-do=contact][data-id="'+survivor+'"]').click();
+   assert('survivor original result visible after returning from target',current()===chatA&&document.querySelector('#messages')?.textContent.includes(sentinels[survivor]));
+   log('CONFIGURED_INDEPENDENT_RESULT '+JSON.stringify({survivor,target,survivingState:a.state,targetState:b.state,cancelAttempted}));
+   log('FINISH REAL_ACCEPTANCE configured independent actual native process proof verified by shell',true)
  }
  async function agyFiles(){
    if(!gate(['agy']))return;
@@ -316,7 +378,11 @@
      assert('quota status rendered for six actual installed clients',ids.every(id=>!!document.querySelector('.usageLine[data-id="'+id+'"]')&&!!quotas.get(id)));
      log('FINISH REAL_ACCEPTANCE quota queries only; no model inference',true);return
    }
-   const isDual=['--codex-agy','--agy-codex-native'].includes(realAcceptanceSpec.mode);
+   const isDual=['--codex-agy','--agy-codex-native','--configured-pair'].includes(realAcceptanceSpec.mode);
+   if(realAcceptanceSpec.configured){
+     assert('quota is optional; no account quota query was required in this independent configured smoke',!quotaJob&&!quotaQueue.length&&!quotas.size);
+     if(isDual)await dual();else if(realAcceptanceSpec.mode==='--configured-independent')await configuredIndependent();else await single();return
+   }
    const isIndependent=realAcceptanceSpec.mode==='--agy-codex-independent';
    const queried=isDual||isIndependent?['codex','agy']:[realAcceptanceSpec.lead];
    // Only read quota for providers authorized by the acceptance mode.
